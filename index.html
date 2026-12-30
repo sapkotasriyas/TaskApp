@@ -1,0 +1,2740 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="MyGoals" />
+    <meta name="theme-color" content="#060b19" />
+    <title>MyGoals — Personal To-Do &amp; Rewards</title>
+
+    <!-- Supabase Stuff -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+
+    <!-- Fonts, Tailwind CSS, Lucide Icons, Tone.js -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        :root {
+            color-scheme: dark;
+        }
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #060b19;
+            background-image:
+                radial-gradient(circle at 12% 0%, rgba(99, 102, 241, 0.16), transparent 42%),
+                radial-gradient(circle at 88% 8%, rgba(16, 185, 129, 0.10), transparent 36%),
+                radial-gradient(circle at 50% 100%, rgba(245, 158, 11, 0.08), transparent 45%);
+            background-attachment: fixed;
+            color: #e2e8f0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Glassmorphism Cards */
+        .glass-card {
+            background: rgba(13, 20, 38, 0.84);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+        }
+
+        /* Custom Date / Time Inputs */
+        input[type="date"]::-webkit-calendar-picker-indicator,
+        input[type="time"]::-webkit-calendar-picker-indicator {
+            filter: invert(0.82);
+            cursor: pointer;
+            opacity: 0.75;
+        }
+
+        /* Custom subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.22);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.38);
+        }
+
+        /* Dynamic Island Pill Animation */
+        #dynamic-island {
+            width: 118px;
+            height: 32px;
+            border-radius: 9999px;
+            background: #000000;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            transition: all 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+            overflow: hidden;
+        }
+        #dynamic-island.expanded {
+            width: 248px;
+            height: 40px;
+            box-shadow: 0 0 24px rgba(99, 102, 241, 0.45);
+            border-color: rgba(129, 140, 248, 0.45);
+        }
+        #dynamic-island.expanded.gold {
+            box-shadow: 0 0 24px rgba(245, 158, 11, 0.48);
+            border-color: rgba(251, 191, 36, 0.55);
+        }
+
+        /* Real Mobile Screens (< 640px) */
+        @media (max-width: 639px) {
+            #app-scroll-area {
+                padding-bottom: 5.75rem !important;
+            }
+            #mobile-tab-bar {
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+            }
+        }
+
+        /* ==============================================================
+           iPhone 18 Pro Max Hardware Preview Mode (Zero Flex Squishing!)
+           ============================================================== */
+        body.iphone-preview {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem 0.75rem 1.5rem;
+            min-height: 100vh;
+            background:
+                radial-gradient(circle at 50% 20%, rgba(99, 102, 241, 0.22), transparent 55%),
+                #030712;
+        }
+        body.iphone-preview #iphone-exit-banner {
+            display: flex !important;
+        }
+        body.iphone-preview #app-shell {
+            width: 430px;
+            max-width: 96vw;
+            height: 860px;
+            max-height: calc(100vh - 5.25rem);
+            margin: 0 auto !important;
+            padding: 0 !important;
+            border-radius: 54px;
+            border: 10px solid #1e293b;
+            box-shadow:
+                0 32px 90px rgba(0, 0, 0, 0.8),
+                0 0 0 2px rgba(148, 163, 184, 0.24),
+                inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+            background: #060b19;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+        body.iphone-preview #iphone-status-bar {
+            display: flex !important;
+            flex-shrink: 0;
+        }
+        body.iphone-preview #app-scroll-area {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 0.75rem 0.9rem 1.25rem !important;
+        }
+        body.iphone-preview #mobile-tab-bar {
+            position: relative !important;
+            flex-shrink: 0;
+            border-radius: 0 0 42px 42px;
+            padding-bottom: 0.75rem;
+        }
+
+        /* Force Clean Single-Column Mobile Styles Inside 430px iPhone Frame
+           (Prevents desktop sm: and lg: breakpoints from leaking in) */
+        body.iphone-preview .desktop-only-bar { display: none !important; }
+        body.iphone-preview #mobile-header-actions { display: flex !important; }
+        body.iphone-preview .header-main-row {
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 0.65rem !important;
+        }
+        body.iphone-preview .header-players-bar {
+            width: 100% !important;
+            justify-content: space-between !important;
+        }
+        body.iphone-preview .player-name-field {
+            width: 7.5rem !important;
+        }
+        body.iphone-preview .header-filters-wrap {
+            flex-direction: column !important;
+            align-items: stretch !important;
+            width: 100% !important;
+            gap: 0.5rem !important;
+        }
+        body.iphone-preview #filter-pills {
+            display: grid !important;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            width: 100% !important;
+        }
+        body.iphone-preview .date-nav-bar {
+            width: 100% !important;
+            justify-content: space-between !important;
+        }
+        body.iphone-preview .rollup-grid {
+            grid-template-columns: repeat(1, minmax(0, 1fr)) !important;
+        }
+        body.iphone-preview .workspace-grid {
+            grid-template-columns: repeat(1, minmax(0, 1fr)) !important;
+        }
+        body.iphone-preview .duo-form {
+            flex-direction: column !important;
+            align-items: stretch !important;
+        }
+        body.iphone-preview .duo-submit-btn {
+            width: 100% !important;
+        }
+        body.iphone-preview .task-options-grid {
+            grid-template-columns: repeat(1, minmax(0, 1fr)) !important;
+        }
+        body.iphone-preview #quote-greeting {
+            font-size: 1rem !important;
+        }
+        body.iphone-preview #quote-text {
+            font-size: 0.78rem !important;
+        }
+
+        /* ==============================================================
+           Light Mode Theme (Dark Mode remains 100% unchanged)
+           ============================================================== */
+        html.light {
+            color-scheme: light;
+        }
+        html.light,
+        html.light body {
+            background-color: #f4f6fb;
+            background-image:
+                radial-gradient(circle at 12% 0%, rgba(99, 102, 241, 0.11), transparent 44%),
+                radial-gradient(circle at 88% 8%, rgba(16, 185, 129, 0.08), transparent 38%),
+                radial-gradient(circle at 50% 100%, rgba(245, 158, 11, 0.07), transparent 46%);
+            color: #0f172a;
+        }
+        html.light .glass-card {
+            background: rgba(255, 255, 255, 0.88);
+            border-color: rgba(15, 23, 42, 0.09);
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+        html.light input[type="date"]::-webkit-calendar-picker-indicator,
+        html.light input[type="time"]::-webkit-calendar-picker-indicator {
+            filter: none;
+            opacity: 0.6;
+        }
+        html.light ::-webkit-scrollbar-thumb {
+            background: rgba(100, 116, 139, 0.28);
+        }
+        html.light body.iphone-preview {
+            background:
+                radial-gradient(circle at 50% 20%, rgba(99, 102, 241, 0.14), transparent 55%),
+                #e2e8f0;
+        }
+        html.light body.iphone-preview #app-shell {
+            background: #f4f6fb;
+            border-color: #334155;
+            box-shadow:
+                0 28px 70px rgba(15, 23, 42, 0.24),
+                0 0 0 2px rgba(100, 116, 139, 0.3);
+        }
+        html.light #iphone-status-bar {
+            background: rgba(244, 246, 251, 0.96);
+            border-bottom-color: rgba(15, 23, 42, 0.08);
+            color: #0f172a;
+        }
+        html.light #iphone-status-bar #iphone-clock,
+        html.light #iphone-status-bar > div:last-child {
+            color: #0f172a;
+        }
+        html.light #mobile-tab-bar {
+            background: rgba(255, 255, 255, 0.94);
+            border-top-color: rgba(15, 23, 42, 0.09);
+        }
+
+        /* Light Mode Surface Overrides */
+        html.light .bg-slate-950,
+        html.light .bg-slate-950\/95,
+        html.light .bg-slate-950\/90,
+        html.light .bg-slate-950\/85,
+        html.light .bg-slate-950\/80 {
+            background-color: #ffffff;
+        }
+        html.light .fixed.inset-0.bg-slate-950\/80 {
+            background-color: rgba(15, 23, 42, 0.45);
+        }
+        html.light .bg-slate-900,
+        html.light .bg-slate-900\/95,
+        html.light .bg-slate-900\/90,
+        html.light .bg-slate-900\/80,
+        html.light .bg-slate-900\/75,
+        html.light .bg-slate-900\/70 {
+            background-color: #f1f5f9;
+        }
+        html.light .bg-slate-800,
+        html.light .bg-slate-800\/90,
+        html.light .bg-slate-800\/80 {
+            background-color: #e2e8f0;
+        }
+        html.light .hover\:bg-slate-800:hover,
+        html.light .hover\:bg-slate-700:hover {
+            background-color: #cbd5e1;
+        }
+        html.light .bg-amber-950\/10 {
+            background-color: rgba(254, 243, 199, 0.52);
+        }
+        html.light .bg-emerald-950\/20 {
+            background-color: rgba(209, 250, 229, 0.55);
+        }
+
+        /* Light Mode Border & Divider Overrides */
+        html.light .border-slate-800,
+        html.light .border-slate-800\/90,
+        html.light .border-slate-800\/80,
+        html.light .border-slate-800\/60,
+        html.light .border-slate-700,
+        html.light .border-slate-700\/80,
+        html.light .border-slate-700\/70,
+        html.light .border-slate-700\/60 {
+            border-color: rgba(15, 23, 42, 0.11);
+        }
+        html.light .border-slate-600 {
+            border-color: rgba(100, 116, 139, 0.55);
+        }
+        html.light .divide-slate-800\/90 > :not([hidden]) ~ :not([hidden]) {
+            border-color: rgba(15, 23, 42, 0.08);
+        }
+
+        /* Light Mode Typography Contrast */
+        html.light .text-white {
+            color: #0f172a;
+        }
+        html.light .text-slate-100 {
+            color: #0f172a;
+        }
+        html.light .text-slate-200 {
+            color: #1e293b;
+        }
+        html.light .text-slate-300 {
+            color: #334155;
+        }
+        html.light .text-slate-400 {
+            color: #475569;
+        }
+        html.light .text-slate-500 {
+            color: #64748b;
+        }
+        html.light .hover\:text-white:hover {
+            color: #0f172a;
+        }
+        html.light .placeholder-slate-500::placeholder {
+            color: #94a3b8;
+        }
+
+        /* Preserve Crisp White Text Inside Primary/Solid Accent Controls & Dynamic Island */
+        html.light .bg-indigo-600,
+        html.light .bg-indigo-600 *,
+        html.light .bg-indigo-500,
+        html.light .bg-gradient-to-r,
+        html.light .bg-gradient-to-r *,
+        html.light .bg-gradient-to-br,
+        html.light .bg-gradient-to-br *,
+        html.light #dynamic-island,
+        html.light #dynamic-island #island-label {
+            color: #ffffff;
+        }
+
+        /* Light Mode Accent Legibility */
+        html.light .text-indigo-300,
+        html.light .text-indigo-400 {
+            color: #4f46e5;
+        }
+        html.light .text-indigo-200 {
+            color: #3730a3;
+        }
+        html.light .text-emerald-300,
+        html.light .text-emerald-400 {
+            color: #059669;
+        }
+        html.light .text-sky-300 {
+            color: #0284c7;
+        }
+        html.light .text-amber-300,
+        html.light .text-amber-400 {
+            color: #b45309;
+        }
+        html.light .text-amber-100 {
+            color: #78350f;
+        }
+        html.light .text-rose-400 {
+            color: #e11d48;
+        }
+        html.light #dynamic-island #island-points {
+            color: #34d399;
+        }
+        html.light #dynamic-island.gold #island-points {
+            color: #fcd34d;
+        }
+        html.light .toast-light-info {
+            background: rgba(255, 255, 255, 0.96);
+            border-color: rgba(99, 102, 241, 0.35);
+            color: #0f172a;
+        }
+        html.light .toast-light-success {
+            background: rgba(236, 253, 245, 0.97);
+            border-color: rgba(16, 185, 129, 0.45);
+            color: #064e3b;
+        }
+        html.light .toast-light-gold {
+            background: rgba(255, 251, 235, 0.97);
+            border-color: rgba(245, 158, 11, 0.5);
+            color: #78350f;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-indigo-500/30 selection:text-white">
+    <!-- Confetti & Fireworks Canvas (ALWAYS above modals at z-[115]) -->
+    <canvas id="celebration-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-[115] hidden"></canvas>
+
+    <!-- Floating Toast Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[130] flex flex-col gap-2 max-w-xs w-[calc(100%-2rem)] pointer-events-none"></div>
+
+    <!-- ============================================================
+         AUTHENTICATION SCREEN (Log In / Create Account / Reset Password)
+         ============================================================ -->
+    <div id="auth-screen" class="hidden min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 relative">
+        <!-- Theme Switcher on Auth Screen -->
+        <div class="fixed top-4 left-4 z-20">
+            <button type="button" data-trigger-theme title="Switch Theme (Auto / Light / Dark)"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-sky-300 text-xs font-bold border border-sky-500/30 transition shadow-sm">
+                <span class="theme-icon-slot flex items-center justify-center"><i data-lucide="monitor-smartphone" class="w-3.5 h-3.5"></i></span>
+                <span id="auth-theme-label">Theme</span>
+            </button>
+        </div>
+
+        <div class="w-full max-w-md space-y-5">
+            <!-- Brand Header -->
+            <div class="text-center space-y-2.5">
+                <div class="w-14 h-14 mx-auto rounded-3xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 flex items-center justify-center shadow-xl shadow-indigo-500/30">
+                    <i data-lucide="trophy" class="w-7 h-7 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight">MyGoals</h1>
+                    <p id="auth-subtitle" class="text-xs sm:text-sm text-slate-400 mt-1">Sign in to access your personal tasks, profile &amp; rewards.</p>
+                </div>
+            </div>
+
+            <!-- Auth Glass Card -->
+            <div class="glass-card rounded-3xl p-5 sm:p-6 space-y-5 border-slate-700/70">
+                <!-- Mode Switcher (Log In / Create Account) -->
+                <div id="auth-tabs" class="grid grid-cols-2 gap-1 bg-slate-900/90 p-1 rounded-2xl border border-slate-800">
+                    <button type="button" data-auth-tab="login"
+                        class="auth-tab-btn py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition shadow-sm">
+                        Log In
+                    </button>
+                    <button type="button" data-auth-tab="signup"
+                        class="auth-tab-btn py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white transition">
+                        Create Account
+                    </button>
+                </div>
+
+                <!-- Inline Error / Info Banner -->
+                <div id="auth-message" class="hidden rounded-2xl px-3.5 py-2.5 text-xs font-semibold border"></div>
+
+                <!-- LOG IN PANEL -->
+                <form id="login-form" class="space-y-3.5">
+                    <div class="space-y-1">
+                        <label for="login-username" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Username</label>
+                        <input id="login-username" type="text" autocomplete="username" placeholder="Enter your username"
+                            class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition" />
+                    </div>
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between">
+                            <label for="login-password" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Password</label>
+                            <button id="show-reset-btn" type="button"
+                                class="text-[11px] font-bold text-indigo-300 hover:text-indigo-200 transition">
+                                Reset password?
+                            </button>
+                        </div>
+                        <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password"
+                            class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition" />
+                    </div>
+                    <label for="login-remember" class="inline-flex items-center gap-2 cursor-pointer select-none pt-0.5">
+                        <input id="login-remember" type="checkbox" checked class="w-4 h-4 rounded accent-indigo-500 cursor-pointer" />
+                        <span class="text-xs font-semibold text-slate-300">Keep me logged in on this device</span>
+                    </label>
+                    <button id="login-submit-btn" type="button"
+                        class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-sm font-bold transition shadow-lg shadow-indigo-600/25 active:scale-[0.99]">
+                        Log In
+                    </button>
+                    <p id="auth-empty-hint" class="hidden text-center text-[11px] text-slate-400 pt-1">
+                        New here? Switch to <button type="button" data-auth-tab="signup" class="text-indigo-300 font-bold hover:underline">Create Account</button> to set up your profile.
+                    </p>
+                </form>
+
+                <!-- CREATE ACCOUNT PANEL -->
+                <form id="signup-form" class="hidden space-y-3.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="space-y-1">
+                            <label for="signup-name" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Display Name</label>
+                            <input id="signup-name" type="text" maxlength="24" placeholder="e.g., Alex"
+                                class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+                        </div>
+                        <div class="space-y-1">
+                            <label for="signup-username" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Username</label>
+                            <input id="signup-username" type="text" maxlength="24" autocomplete="username" placeholder="e.g., alex26"
+                                class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="space-y-1">
+                            <label for="signup-password" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Password</label>
+                            <input id="signup-password" type="password" autocomplete="new-password" placeholder="Min. 4 characters"
+                                class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+                        </div>
+                        <div class="space-y-1">
+                            <label for="signup-confirm" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Confirm Password</label>
+                            <input id="signup-confirm" type="password" autocomplete="new-password" placeholder="Re-enter password"
+                                class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+                        </div>
+                    </div>
+                    <div class="rounded-2xl bg-slate-900/75 border border-slate-800 p-3 space-y-2.5">
+                        <p class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-300">Password Recovery Setup</p>
+                        <div class="space-y-1">
+                            <label for="signup-question" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Security Question</label>
+                            <select id="signup-question"
+                                class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-indigo-500">
+                                <option value="What is your favorite food?">What is your favorite food?</option>
+                                <option value="What city were you born in?">What city were you born in?</option>
+                                <option value="What is your pet's name?">What is your pet's name?</option>
+                                <option value="What is your dream travel destination?">What is your dream travel destination?</option>
+                            </select>
+                        </div>
+                        <div class="space-y-1">
+                            <label for="signup-answer" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Security Answer</label>
+                            <input id="signup-answer" type="text" placeholder="Used if you need to reset your password"
+                                class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+                        </div>
+                    </div>
+                    <label for="signup-remember" class="inline-flex items-center gap-2 cursor-pointer select-none pt-0.5">
+                        <input id="signup-remember" type="checkbox" checked class="w-4 h-4 rounded accent-indigo-500 cursor-pointer" />
+                        <span class="text-xs font-semibold text-slate-300">Keep me logged in on this device</span>
+                    </label>
+                    <button id="signup-submit-btn" type="button"
+                        class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-sm font-bold transition shadow-lg shadow-indigo-600/25 active:scale-[0.99]">
+                        Create Account &amp; Sign In
+                    </button>
+                </form>
+
+                <!-- RESET PASSWORD PANEL -->
+                <form id="reset-form" class="hidden space-y-3.5">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-extrabold text-white flex items-center gap-2">
+                            <i data-lucide="key-round" class="w-4 h-4 text-amber-400"></i> Reset Password
+                        </h2>
+                        <button id="back-to-login-btn" type="button"
+                            class="text-xs font-bold text-indigo-300 hover:text-indigo-200 transition">
+                            ← Back to Log In
+                        </button>
+                    </div>
+
+                    <!-- Step 1: Lookup Username -->
+                    <div id="reset-step-1" class="space-y-3">
+                        <div class="space-y-1">
+                            <label for="reset-username" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Username</label>
+                            <input id="reset-username" type="text" placeholder="Enter your username"
+                                class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+                        </div>
+                        <button id="reset-find-btn" type="button"
+                            class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition">
+                            Continue
+                        </button>
+                    </div>
+
+                    <!-- Step 2: Verify Security Question & Set New Password -->
+                    <div id="reset-step-2" class="hidden space-y-3">
+                        <div class="rounded-2xl bg-slate-900/80 border border-slate-800 px-3.5 py-2.5">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Security Question</p>
+                            <p id="reset-question-display" class="text-xs font-bold text-indigo-300 mt-0.5"></p>
+                        </div>
+                        <div class="space-y-1">
+                            <label for="reset-answer" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Your Answer</label>
+                            <input id="reset-answer" type="text" placeholder="Enter your security answer"
+                                class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div class="space-y-1">
+                                <label for="reset-new-password" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">New Password</label>
+                                <input id="reset-new-password" type="password" placeholder="Min. 4 characters"
+                                    class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+                            </div>
+                            <div class="space-y-1">
+                                <label for="reset-confirm-password" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Confirm Password</label>
+                                <input id="reset-confirm-password" type="password" placeholder="Re-enter password"
+                                    class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+                            </div>
+                        </div>
+                        <button id="reset-confirm-btn" type="button"
+                            class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white text-sm font-bold transition shadow-lg">
+                            Update Password
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <p class="text-center text-[11px] text-slate-500">
+                Each account keeps its own private profile, tasks &amp; rewards locally on this device.
+            </p>
+        </div>
+    </div>
+
+    <!-- Floating Exit Banner (Only visible while in iPhone 18 Pro Max Preview) -->
+    <div id="iphone-exit-banner" class="hidden items-center justify-center gap-3 mb-3">
+        <span class="text-xs font-semibold text-slate-400">iPhone 18 Pro Max Preview (430×860)</span>
+        <button id="exit-iphone-banner-btn" type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/30 transition">
+            <i data-lucide="monitor" class="w-3.5 h-3.5"></i>
+            Exit iPhone View
+        </button>
+    </div>
+
+    <!-- App Hardware / Viewport Shell -->
+    <div id="app-shell" class="max-w-7xl mx-auto">
+
+        <!-- iPhone 18 Pro Max Status Bar & Dynamic Island -->
+        <div id="iphone-status-bar" class="hidden items-center justify-between px-6 pt-3 pb-2 bg-[#060b19]/95 border-b border-slate-800/60 select-none z-20">
+            <span id="iphone-clock" class="text-xs font-bold text-white tracking-tight w-12">9:41</span>
+            <div id="dynamic-island" class="flex items-center justify-center px-3 gap-2">
+                <span id="island-idle-lens" class="w-2.5 h-2.5 rounded-full bg-slate-900 border border-slate-700/80"></span>
+                <div id="island-live-content" class="hidden items-center justify-between w-full gap-2 text-[11px] font-bold">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <span id="island-icon" class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">✓</span>
+                        <span id="island-label" class="text-white truncate">Task done</span>
+                    </div>
+                    <span id="island-points" class="text-emerald-400 font-extrabold shrink-0">+10</span>
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-1.5 text-white w-12">
+                <i data-lucide="signal" class="w-3 h-3"></i>
+                <i data-lucide="wifi" class="w-3 h-3"></i>
+                <i data-lucide="battery-full" class="w-3.5 h-3.5"></i>
+            </div>
+        </div>
+
+        <!-- Main Scrollable Content Area -->
+        <div id="app-scroll-area" class="px-3 sm:px-6 py-4 sm:py-6 space-y-4">
+
+            <!-- Top Header Bar -->
+            <header class="space-y-2.5">
+                <div class="header-main-row flex flex-wrap items-center justify-between gap-3">
+                    <!-- Left: Trophy + Single User Profile Pill (+ Compact Mobile Actions) -->
+                    <div class="header-players-bar flex items-center justify-between sm:justify-start gap-2.5">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <button id="open-profile-btn" type="button" title="Open your Profile Page"
+                                class="relative w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-indigo-500/30 shrink-0 overflow-hidden ring-2 ring-transparent hover:ring-indigo-400/80 transition cursor-pointer">
+                                <img id="header-trophy-avatar" class="w-full h-full object-cover hidden" alt="Your profile photo" />
+                                <i id="header-trophy-icon" data-lucide="trophy" class="w-4 h-4 sm:w-5 sm:h-5 text-white"></i>
+                                <span id="header-trophy-mini" class="hidden absolute bottom-0.5 right-0.5 text-[11px] leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)] pointer-events-none">🏆</span>
+                            </button>
+                            <div class="flex items-center bg-slate-900/90 border border-slate-700/70 rounded-2xl px-3 py-1.5">
+                                <div class="min-w-0">
+                                    <span class="block text-[9px] font-extrabold uppercase tracking-wider text-indigo-300 leading-none">MyGoals</span>
+                                    <input id="user-name-input" type="text" value="You" maxlength="18" aria-label="Your name"
+                                        class="player-name-field bg-transparent text-xs font-bold text-slate-100 w-24 sm:w-28 focus:outline-none leading-tight mt-0.5" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Compact Actions on Mobile & iPhone Preview -->
+                        <div id="mobile-header-actions" class="flex items-center gap-1.5 sm:hidden shrink-0">
+                            <button type="button" data-trigger-profile title="Profile Page"
+                                class="w-8 h-8 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-indigo-300 border border-indigo-500/30 flex items-center justify-center transition">
+                                <i data-lucide="user-circle-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button type="button" data-trigger-theme title="Switch Theme (Auto / Light / Dark)"
+                                class="w-8 h-8 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-sky-300 border border-sky-500/30 flex items-center justify-center transition">
+                                <span class="theme-icon-slot flex items-center justify-center"><i data-lucide="monitor-smartphone" class="w-3.5 h-3.5"></i></span>
+                            </button>
+                            <button type="button" data-trigger-sound title="Toggle Sound"
+                                class="w-8 h-8 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-emerald-300 border border-emerald-500/30 flex items-center justify-center transition">
+                                <span class="sound-icon-slot flex items-center justify-center"><i data-lucide="volume-2" class="w-3.5 h-3.5"></i></span>
+                            </button>
+                            <button type="button" data-trigger-notif title="Notifications"
+                                class="w-8 h-8 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-amber-300 border border-amber-500/30 flex items-center justify-center transition">
+                                <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Center: Desktop Dashboard / History Tabs -->
+                    <div id="desktop-view-tabs" class="desktop-only-bar hidden sm:flex items-center gap-1 bg-slate-900/90 p-1 rounded-2xl border border-slate-800">
+                        <button type="button" data-view="dashboard"
+                            class="view-tab px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white flex items-center gap-1.5 transition shadow-sm">
+                            <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Dashboard
+                        </button>
+                        <button type="button" data-view="history"
+                            class="view-tab px-3.5 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1.5 transition">
+                            <i data-lucide="history" class="w-3.5 h-3.5"></i> History
+                            <span id="history-badge" class="px-1.5 py-0.5 rounded-md bg-slate-800 text-[10px] font-bold text-slate-300">0</span>
+                        </button>
+                    </div>
+
+                    <!-- Right: Filter Pills + Date Navigator -->
+                    <!-- Right: Status Filter Pills + Date Navigator -->
+                    <div class="header-filters-wrap flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
+                        <div id="filter-pills" class="grid grid-cols-3 sm:flex items-center gap-1 bg-slate-900/90 p-1 rounded-2xl border border-slate-800">
+                            <button type="button" data-filter="all" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white text-center transition">All</button>
+                            <button type="button" data-filter="active" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300 hover:text-white text-center transition">Active</button>
+                            <button type="button" data-filter="done" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300 hover:text-white text-center transition">Done</button>
+                        </div>
+                        <div class="date-nav-bar flex items-center justify-between sm:justify-start gap-1 bg-slate-900/90 px-2 py-1 rounded-2xl border border-slate-800">
+                            <div class="flex items-center gap-0.5">
+                                <button id="prev-day-btn" type="button" class="p-1.5 text-slate-400 hover:text-white transition" title="Previous day">
+                                    <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <input id="active-date-input" type="date" aria-label="Selected date"
+                                    class="bg-transparent text-xs font-bold text-slate-100 focus:outline-none w-[118px]" />
+                                <button id="next-day-btn" type="button" class="p-1.5 text-slate-400 hover:text-white transition" title="Next day">
+                                    <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                            <button id="today-btn" type="button"
+                                class="ml-1 px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 text-[11px] font-bold transition">
+                                Today
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Desktop Utility Bar (Hidden inside iPhone frame & small mobile) -->
+                <div class="desktop-only-bar hidden sm:flex flex-wrap items-center justify-end gap-2">
+                    <button id="open-profile-header-btn" type="button"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-violet-300 text-xs font-bold border border-violet-500/30 transition">
+                        <i data-lucide="user-circle-2" class="w-3.5 h-3.5"></i>
+                        <span>Profile</span>
+                    </button>
+                    <button id="toggle-theme-btn" type="button" title="Switch Theme (Auto / Light / Dark)"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-sky-300 text-xs font-bold border border-sky-500/30 transition">
+                        <span class="theme-icon-slot flex items-center justify-center"><i data-lucide="monitor-smartphone" class="w-3.5 h-3.5"></i></span>
+                        <span id="theme-label">Theme: Auto</span>
+                    </button>
+                    <button id="toggle-iphone-preview-btn" type="button"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-indigo-300 text-xs font-bold border border-indigo-500/30 transition">
+                        <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+                        <span id="iphone-preview-label">iPhone 18 Pro Max</span>
+                    </button>
+                    <button id="toggle-sound-btn" type="button"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-emerald-300 text-xs font-bold border border-emerald-500/30 transition">
+                        <span class="sound-icon-slot flex items-center justify-center"><i data-lucide="volume-2" class="w-3.5 h-3.5"></i></span>
+                        <span id="sound-label">Sound On</span>
+                    </button>
+                    <button id="toggle-notif-btn" type="button"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-amber-300 text-xs font-bold border border-amber-500/30 transition">
+                        <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
+                        <span>Alerts</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Letter-Style Daily Quote Banner -->
+            <section id="quote-banner" class="glass-card rounded-2xl px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 border-slate-700/60">
+                <div class="flex items-start gap-2.5 min-w-0">
+                    <span class="text-base sm:text-lg shrink-0 mt-0.5">✨</span>
+                    <div class="min-w-0 space-y-0.5">
+                        <p id="quote-greeting" class="text-base sm:text-lg font-extrabold text-white tracking-tight leading-snug">Hi You,</p>
+                        <p id="quote-text" class="text-xs sm:text-sm text-slate-300 leading-relaxed">Less overthinking, more checking boxes—you've got this.</p>
+                    </div>
+                </div>
+                <button id="shuffle-quote-btn" type="button" title="New quote"
+                    class="p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition shrink-0">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                </button>
+            </section>
+
+            <!-- Dashboard View -->
+            <main id="view-dashboard" class="space-y-4">
+
+                <!-- Mobile / iPhone Glanceable 4-in-1 Live Rollup Strip (Zero scrolling back & forth) -->
+                <section id="mobile-rollup-strip" class="hidden grid-cols-4 gap-1.5">
+                    <button type="button" data-jump-rollup="daily" class="glass-card rounded-xl p-2 text-left border-t-2 border-t-indigo-500 active:scale-95 transition">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[9px] font-extrabold uppercase tracking-wide text-indigo-300">Day</span>
+                            <span id="m-daily-pct" class="text-[10px] font-extrabold text-white">0%</span>
+                        </div>
+                        <p id="m-daily-count" class="text-[11px] font-bold text-slate-200 mt-0.5 truncate">0/10</p>
+                        <div class="h-1 rounded-full bg-slate-800 mt-1.5 overflow-hidden">
+                            <div id="m-daily-bar" class="h-full bg-indigo-500 rounded-full transition-all duration-300" style="width:0%"></div>
+                        </div>
+                    </button>
+                    <button type="button" data-jump-rollup="weekly" class="glass-card rounded-xl p-2 text-left border-t-2 border-t-emerald-500 active:scale-95 transition">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[9px] font-extrabold uppercase tracking-wide text-emerald-300">Week</span>
+                            <span id="m-weekly-pct" class="text-[10px] font-extrabold text-white">0%</span>
+                        </div>
+                        <p id="m-weekly-count" class="text-[11px] font-bold text-slate-200 mt-0.5 truncate">0/70</p>
+                        <div class="h-1 rounded-full bg-slate-800 mt-1.5 overflow-hidden">
+                            <div id="m-weekly-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width:0%"></div>
+                        </div>
+                    </button>
+                    <button type="button" data-jump-rollup="monthly" class="glass-card rounded-xl p-2 text-left border-t-2 border-t-sky-500 active:scale-95 transition">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[9px] font-extrabold uppercase tracking-wide text-sky-300">Month</span>
+                            <span id="m-monthly-pct" class="text-[10px] font-extrabold text-white">0%</span>
+                        </div>
+                        <p id="m-monthly-count" class="text-[11px] font-bold text-slate-200 mt-0.5 truncate">0/310</p>
+                        <div class="h-1 rounded-full bg-slate-800 mt-1.5 overflow-hidden">
+                            <div id="m-monthly-bar" class="h-full bg-sky-500 rounded-full transition-all duration-300" style="width:0%"></div>
+                        </div>
+                    </button>
+                    <button type="button" data-jump-rollup="quarterly" class="glass-card rounded-xl p-2 text-left border-t-2 border-t-amber-500 active:scale-95 transition">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[9px] font-extrabold uppercase tracking-wide text-amber-300">Qtr</span>
+                            <span id="m-quarterly-pct" class="text-[10px] font-extrabold text-white">0%</span>
+                        </div>
+                        <p id="m-quarterly-count" class="text-[11px] font-bold text-slate-200 mt-0.5 truncate">0/920</p>
+                        <div class="h-1 rounded-full bg-slate-800 mt-1.5 overflow-hidden">
+                            <div id="m-quarterly-bar" class="h-full bg-amber-500 rounded-full transition-all duration-300" style="width:0%"></div>
+                        </div>
+                    </button>
+                </section>
+
+                <!-- 4-Column Rollup Grid (Daily, Weekly, Monthly, Quarterly) -->
+                <section id="rollups-section" class="rollup-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <!-- Daily Rollup -->
+                    <div class="glass-card rounded-2xl p-4 space-y-3 border-indigo-500/30">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <p class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-300 flex items-center gap-1.5">
+                                    <i data-lucide="sun" class="w-3.5 h-3.5"></i> Daily Rollup
+                                </p>
+                                <p id="daily-sublabel" class="text-[11px] text-slate-400 mt-0.5">Today</p>
+                            </div>
+                            <button type="button" data-edit-target="daily"
+                                class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-[11px] font-bold text-slate-200 border border-slate-700/80 transition">Edit</button>
+                        </div>
+                        <div class="flex items-baseline justify-between">
+                            <span id="daily-count" class="text-2xl font-black text-white tracking-tight">0 / 10</span>
+                            <span id="daily-pct" class="text-xs font-extrabold text-indigo-300">0%</span>
+                        </div>
+                        <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                            <div id="daily-bar" class="h-full bg-gradient-to-r from-indigo-500 to-violet-500 rounded-full transition-all duration-300" style="width:0%"></div>
+                        </div>
+                        <p id="daily-pts" class="text-[11px] font-semibold text-slate-400">0 / 100 pts</p>
+                    </div>
+
+                    <!-- Weekly Rollup -->
+                    <div class="glass-card rounded-2xl p-4 space-y-3 border-emerald-500/30">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <p class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                                    <i data-lucide="calendar-range" class="w-3.5 h-3.5"></i> Weekly Rollup
+                                </p>
+                                <p id="weekly-sublabel" class="text-[11px] text-slate-400 mt-0.5">This week</p>
+                            </div>
+                            <button type="button" data-edit-target="weekly"
+                                class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-[11px] font-bold text-slate-200 border border-slate-700/80 transition">Edit</button>
+                        </div>
+                        <div class="flex items-baseline justify-between">
+                            <span id="weekly-count" class="text-2xl font-black text-white tracking-tight">0 / 70</span>
+                            <span id="weekly-pct" class="text-xs font-extrabold text-emerald-300">0%</span>
+                        </div>
+                        <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                            <div id="weekly-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-300" style="width:0%"></div>
+                        </div>
+                        <p id="weekly-pts" class="text-[11px] font-semibold text-slate-400">0 / 700 pts</p>
+                    </div>
+
+                    <!-- Monthly Rollup -->
+                    <div class="glass-card rounded-2xl p-4 space-y-3 border-sky-500/30">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <p class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
+                                    <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i> Monthly Rollup
+                                </p>
+                                <p id="monthly-sublabel" class="text-[11px] text-slate-400 mt-0.5">This month</p>
+                            </div>
+                            <button type="button" data-edit-target="monthly"
+                                class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-[11px] font-bold text-slate-200 border border-slate-700/80 transition">Edit</button>
+                        </div>
+                        <div class="flex items-baseline justify-between">
+                            <span id="monthly-count" class="text-2xl font-black text-white tracking-tight">0 / 310</span>
+                            <span id="monthly-pct" class="text-xs font-extrabold text-sky-300">0%</span>
+                        </div>
+                        <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                            <div id="monthly-bar" class="h-full bg-gradient-to-r from-sky-500 to-cyan-400 rounded-full transition-all duration-300" style="width:0%"></div>
+                        </div>
+                        <p id="monthly-pts" class="text-[11px] font-semibold text-slate-400">0 / 3,100 pts</p>
+                    </div>
+
+                    <!-- Quarterly Rollup -->
+                    <div class="glass-card rounded-2xl p-4 space-y-3 border-amber-500/30">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <p class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                                    <i data-lucide="crown" class="w-3.5 h-3.5"></i> Quarterly Rollup
+                                </p>
+                                <p id="quarterly-sublabel" class="text-[11px] text-slate-400 mt-0.5">This quarter</p>
+                            </div>
+                            <button type="button" data-edit-target="quarterly"
+                                class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-[11px] font-bold text-slate-200 border border-slate-700/80 transition">Edit</button>
+                        </div>
+                        <div class="flex items-baseline justify-between">
+                            <span id="quarterly-count" class="text-2xl font-black text-white tracking-tight">0 / 920</span>
+                            <span id="quarterly-pct" class="text-xs font-extrabold text-amber-300">0%</span>
+                        </div>
+                        <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                            <div id="quarterly-bar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-400 rounded-full transition-all duration-300" style="width:0%"></div>
+                        </div>
+                        <p id="quarterly-pts" class="text-[11px] font-semibold text-slate-400">0 / 9,200 pts</p>
+                    </div>
+                </section>
+
+                <!-- Main 2-Column Workspace -->
+                <section class="workspace-grid grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+                    <!-- Left Column: Add To-Do, Daily To-Dos, Weekly Bonus Tasks -->
+                    <div id="tasks-column" class="lg:col-span-8 space-y-4">
+
+                        <!-- Add Daily To-Do -->
+                        <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                                    <span class="w-6 h-6 rounded-lg bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300 shrink-0">
+                                        <i data-lucide="list-plus" class="w-3.5 h-3.5"></i>
+                                    </span>
+                                    Add a Daily Task
+                                </h2>
+                                <span id="add-card-date-badge" class="px-2.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-[11px] font-semibold text-indigo-300">Today</span>
+                            </div>
+                            <form id="add-task-form" class="space-y-3">
+                                <div class="duo-form flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                                    <input id="new-task-input" type="text" placeholder="e.g., 30-min walk, drink 2L water, read 20 pages..."
+                                        class="flex-1 min-w-0 bg-slate-950/85 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition" />
+                                    <button id="add-task-btn" type="button"
+                                        class="duo-submit-btn shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs sm:text-sm font-bold transition shadow-lg shadow-indigo-600/25 active:scale-[0.98] whitespace-nowrap">
+                                        <i data-lucide="plus" class="w-4 h-4 shrink-0"></i>
+                                        <span>Add Task</span>
+                                        <span class="px-1.5 py-0.5 rounded-md bg-white/15 text-[10px] font-extrabold">+10 pts</span>
+                                    </button>
+                                </div>
+
+                                <!-- Date, Time & Reminder Options -->
+                                <div class="rounded-2xl bg-slate-900/70 border border-slate-800/90 p-3 space-y-2.5">
+                                    <div class="task-options-grid grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                        <!-- Date Picker -->
+                                        <div class="space-y-1">
+                                            <div class="flex items-center justify-between gap-1">
+                                                <label for="new-task-date" class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Schedule Date</label>
+                                                <div class="flex items-center gap-1">
+                                                    <button id="new-task-today-btn" type="button"
+                                                        class="px-1.5 py-0.5 rounded-md bg-slate-800 hover:bg-indigo-500/30 text-[10px] font-bold text-slate-300 hover:text-indigo-200 transition">Today</button>
+                                                    <button id="new-task-tomorrow-btn" type="button"
+                                                        class="px-1.5 py-0.5 rounded-md bg-slate-800 hover:bg-indigo-500/30 text-[10px] font-bold text-slate-300 hover:text-indigo-200 transition">Tomorrow</button>
+                                                </div>
+                                            </div>
+                                            <input id="new-task-date" type="date" aria-label="Schedule date"
+                                                class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-indigo-500" />
+                                        </div>
+
+                                        <!-- Time Picker -->
+                                        <div class="space-y-1">
+                                            <div class="flex items-center justify-between gap-1">
+                                                <label for="new-task-time" class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Due Time</label>
+                                                <button id="new-use-default-time-btn" type="button"
+                                                    class="px-1.5 py-0.5 rounded-md bg-slate-800 hover:bg-indigo-500/30 text-[10px] font-bold text-indigo-300 transition">Default</button>
+                                            </div>
+                                            <input id="new-task-time" type="time" aria-label="Due time"
+                                                class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-indigo-500" />
+                                        </div>
+
+                                        <!-- Reminder Selector -->
+                                        <div class="space-y-1">
+                                            <label for="new-task-reminder" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Reminder</label>
+                                            <select id="new-task-reminder" aria-label="Task reminder"
+                                                class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-indigo-500">
+                                                <option value="">None</option>
+                                                <option value="0">When it's due</option>
+                                                <option value="10">10 min before</option>
+                                                <option value="20">20 min before</option>
+                                                <option value="30">30 min before</option>
+                                                <option value="custom">Custom time...</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <!-- Custom Minutes Before (Add Task) -->
+                                    <div id="new-custom-mins-wrap" class="hidden pt-1 border-t border-slate-800/80 flex items-center justify-between gap-3">
+                                        <label for="new-task-custom-mins" class="text-[11px] font-bold text-slate-300">Notify me (minutes before):</label>
+                                        <input id="new-task-custom-mins" type="number" min="1" max="1440" value="15"
+                                            class="w-24 bg-slate-950/90 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold text-white text-center focus:outline-none focus:border-indigo-500" />
+                                    </div>
+
+                                    <!-- Repeat Checkbox & Frequency Selector (Daily / Weekdays / Weekends / Weekly / Monthly / Custom) -->
+                                    <div class="pt-2 border-t border-slate-800/80 space-y-2.5">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <label for="new-task-repeat-enabled" class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                                <input id="new-task-repeat-enabled" type="checkbox" class="w-4 h-4 rounded accent-indigo-500 cursor-pointer" />
+                                                <i data-lucide="repeat" class="w-3.5 h-3.5 text-indigo-400"></i>
+                                                <span class="text-xs font-bold text-slate-200">Repeat</span>
+                                            </label>
+                                            <div id="new-task-repeat-options" class="hidden flex-wrap items-center gap-1 bg-slate-950/90 p-1 rounded-xl border border-slate-700/80">
+                                                <button type="button" data-new-repeat="daily" class="new-repeat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition">Daily</button>
+                                                <button type="button" data-new-repeat="weekdays" class="new-repeat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition">Weekdays</button>
+                                                <button type="button" data-new-repeat="weekends" class="new-repeat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition">Weekends</button>
+                                                <button type="button" data-new-repeat="weekly" class="new-repeat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition">Weekly</button>
+                                                <button type="button" data-new-repeat="monthly" class="new-repeat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition">Monthly</button>
+                                                <button type="button" data-new-repeat="custom" class="new-repeat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition">Custom</button>
+                                            </div>
+                                        </div>
+                                        <!-- Custom Days of Week Picker (Add Task) -->
+                                        <div id="new-task-custom-days" class="hidden space-y-1.5">
+                                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Choose days</p>
+                                            <div class="grid grid-cols-7 gap-1">
+                                                <button type="button" data-new-day="0" class="new-day-btn py-1.5 rounded-lg text-[11px] font-bold border border-slate-700/80 bg-slate-950/90 text-slate-400 hover:text-white transition">Sun</button>
+                                                <button type="button" data-new-day="1" class="new-day-btn py-1.5 rounded-lg text-[11px] font-bold border border-slate-700/80 bg-slate-950/90 text-slate-400 hover:text-white transition">Mon</button>
+                                                <button type="button" data-new-day="2" class="new-day-btn py-1.5 rounded-lg text-[11px] font-bold border border-slate-700/80 bg-slate-950/90 text-slate-400 hover:text-white transition">Tue</button>
+                                                <button type="button" data-new-day="3" class="new-day-btn py-1.5 rounded-lg text-[11px] font-bold border border-slate-700/80 bg-slate-950/90 text-slate-400 hover:text-white transition">Wed</button>
+                                                <button type="button" data-new-day="4" class="new-day-btn py-1.5 rounded-lg text-[11px] font-bold border border-slate-700/80 bg-slate-950/90 text-slate-400 hover:text-white transition">Thu</button>
+                                                <button type="button" data-new-day="5" class="new-day-btn py-1.5 rounded-lg text-[11px] font-bold border border-slate-700/80 bg-slate-950/90 text-slate-400 hover:text-white transition">Fri</button>
+                                                <button type="button" data-new-day="6" class="new-day-btn py-1.5 rounded-lg text-[11px] font-bold border border-slate-700/80 bg-slate-950/90 text-slate-400 hover:text-white transition">Sat</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- Daily To-Dos List -->
+                        <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3.5">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <h2 class="text-sm sm:text-base font-bold text-white">Daily Tasks</h2>
+                                        <span id="daily-task-count-pill" class="px-2 py-0.5 rounded-full bg-slate-800 text-[11px] font-bold text-slate-300">0</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-400 mt-0.5">Each completed task earns <span class="text-emerald-400 font-semibold">+10 pts</span> toward your Daily, Weekly, Monthly &amp; Quarterly goals.</p>
+                                </div>
+                                <button id="upcoming-tasks-btn" type="button"
+                                    class="hidden shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[11px] font-bold transition">
+                                    <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i>
+                                    <span id="upcoming-tasks-label">0 upcoming</span>
+                                </button>
+                            </div>
+
+                            <!-- Empty State with Starter Pack Button -->
+                            <div id="tasks-empty-state" class="py-8 px-4 text-center space-y-3">
+                                <div class="w-11 h-11 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center mx-auto text-slate-400">
+                                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                                </div>
+                                <div class="space-y-1">
+                                    <p class="text-sm font-bold text-slate-200">Nothing scheduled yet</p>
+                                    <p class="text-xs text-slate-400 max-w-xs mx-auto">Add a habit above, or load 10 starter tasks to see how your points roll up.</p>
+                                </div>
+                                <button id="add-sample-tasks-btn" type="button"
+                                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-bold transition">
+                                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Load 10 starter tasks
+                                </button>
+                            </div>
+
+                            <ul id="daily-tasks-list" class="space-y-2 hidden"></ul>
+                        </div>
+
+                        <!-- Weekly Bonus Tasks -->
+                        <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3 border-amber-500/30 bg-amber-950/10">
+                            <div class="space-y-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h2 class="text-sm sm:text-base font-bold text-amber-300 flex items-center gap-1.5">
+                                        <i data-lucide="star" class="w-4 h-4 fill-amber-400/20"></i> Weekly Bonus Tasks
+                                    </h2>
+                                    <span id="bonus-count-badge" class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[11px] font-bold text-amber-300">0 of 2 this week</span>
+                                </div>
+                                <p class="text-[11px] text-slate-400">Up to <span class="text-amber-300 font-semibold">2 per week</span> • Worth <span class="text-amber-300 font-semibold">+20 pts each</span> toward your Weekly, Monthly &amp; Quarterly goals.</p>
+                            </div>
+                            <form id="add-bonus-form" class="duo-form flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                                <input id="new-bonus-input" type="text" placeholder="Add a high-impact bonus goal (+20 pts)..."
+                                    class="flex-1 min-w-0 bg-slate-950/85 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 transition" />
+                                <button id="add-bonus-btn" type="button"
+                                    class="duo-submit-btn shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-extrabold transition active:scale-[0.98] whitespace-nowrap">
+                                    <i data-lucide="plus" class="w-4 h-4 shrink-0"></i>
+                                    <span>Add Bonus</span>
+                                    <span class="px-1.5 py-0.5 rounded-md bg-slate-950/15 text-[10px] font-extrabold">+20</span>
+                                </button>
+                            </form>
+                            <p id="bonus-empty-text" class="text-center text-xs text-slate-500 py-2">No bonus tasks yet this week—you have 2 slots available.</p>
+                            <ul id="bonus-list" class="space-y-2 hidden"></ul>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Your Rewards & Trophy Cabinet -->
+                    <div id="rewards-column" class="lg:col-span-4 space-y-4">
+                        <div class="flex items-center justify-between px-0.5">
+                            <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
+                                <i data-lucide="gift" class="w-4 h-4 text-amber-400"></i> Your Rewards
+                            </h2>
+                            <span class="text-[11px] text-slate-400">Tap ✨ to preview</span>
+                        </div>
+
+                        <!-- Weekly Small Reward -->
+                        <div class="glass-card rounded-2xl p-4 space-y-3 border-l-4 border-l-emerald-500">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <p class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">🎉 Weekly • Small Reward</p>
+                                    <span id="weekly-reward-status" class="inline-block mt-1 px-2 py-0.5 rounded-md bg-slate-800 text-[10px] font-bold text-slate-400">Locked</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" data-claim="weekly"
+                                        class="hidden px-2.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-extrabold transition">Claim</button>
+                                    <button type="button" data-celebrate="weekly" title="Preview Weekly celebration"
+                                        class="w-8 h-8 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-emerald-300 flex items-center justify-center transition">
+                                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <input id="reward-weekly-input" type="text" value="Specialty coffee" aria-label="Weekly reward"
+                                class="w-full bg-slate-950/80 border border-slate-700/80 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500" />
+                            <div class="flex items-center gap-2">
+                                <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 cursor-pointer transition">
+                                    <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
+                                    <span>Reward Photo</span>
+                                    <input type="file" accept="image/*" data-reward-photo="weekly" class="hidden" />
+                                </label>
+                                <img id="reward-weekly-thumb" class="w-9 h-9 rounded-lg object-cover border border-emerald-500/40 hidden" alt="Weekly reward preview" />
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button type="button" data-preset-tier="weekly" data-preset-val="Specialty coffee" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/70 text-[11px] text-slate-300 transition">☕ Coffee</button>
+                                <button type="button" data-preset-tier="weekly" data-preset-val="Cozy movie night" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/70 text-[11px] text-slate-300 transition">🎬 Movie night</button>
+                                <button type="button" data-preset-tier="weekly" data-preset-val="Sweet treat run" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/70 text-[11px] text-slate-300 transition">🧁 Sweet treat</button>
+                            </div>
+                        </div>
+
+                        <!-- Monthly Big Reward -->
+                        <div class="glass-card rounded-2xl p-4 space-y-3 border-l-4 border-l-sky-500">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <p class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">🎆 Monthly • Big Reward</p>
+                                    <span id="monthly-reward-status" class="inline-block mt-1 px-2 py-0.5 rounded-md bg-slate-800 text-[10px] font-bold text-slate-400">Locked</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" data-claim="monthly"
+                                        class="hidden px-2.5 py-1.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 text-[11px] font-extrabold transition">Claim</button>
+                                    <button type="button" data-celebrate="monthly" title="Preview Monthly celebration"
+                                        class="w-8 h-8 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-sky-300 flex items-center justify-center transition">
+                                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <input id="reward-monthly-input" type="text" value="Nice dinner out" aria-label="Monthly reward"
+                                class="w-full bg-slate-950/80 border border-slate-700/80 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-sky-500" />
+                            <div class="flex items-center gap-2">
+                                <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 text-[11px] font-bold text-sky-300 cursor-pointer transition">
+                                    <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
+                                    <span>Reward Photo</span>
+                                    <input type="file" accept="image/*" data-reward-photo="monthly" class="hidden" />
+                                </label>
+                                <img id="reward-monthly-thumb" class="w-9 h-9 rounded-lg object-cover border border-sky-500/40 hidden" alt="Monthly reward preview" />
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button type="button" data-preset-tier="monthly" data-preset-val="Nice dinner out" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/70 text-[11px] text-slate-300 transition">🍽️ Dinner out</button>
+                                <button type="button" data-preset-tier="monthly" data-preset-val="Live concert tickets" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/70 text-[11px] text-slate-300 transition">🎟️ Concert</button>
+                                <button type="button" data-preset-tier="monthly" data-preset-val="Shopping spree" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/70 text-[11px] text-slate-300 transition">🛍️ Shopping</button>
+                            </div>
+                        </div>
+
+                        <!-- Quarterly Grand Reward -->
+                        <div class="glass-card rounded-2xl p-4 space-y-3 border-l-4 border-l-amber-500">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <p class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">🏆 Quarterly • Grand Reward</p>
+                                    <span id="quarterly-reward-status" class="inline-block mt-1 px-2 py-0.5 rounded-md bg-slate-800 text-[10px] font-bold text-slate-400">Locked</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" data-claim="quarterly"
+                                        class="hidden px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold transition">Claim</button>
+                                    <button type="button" data-celebrate="quarterly" title="Preview Quarterly celebration"
+                                        class="w-8 h-8 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 flex items-center justify-center transition">
+                                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <input id="reward-quarterly-input" type="text" value="Weekend getaway" aria-label="Quarterly reward"
+                                class="w-full bg-slate-950/80 border border-slate-700/80 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-amber-500" />
+                            <div class="flex items-center gap-2">
+                                <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-[11px] font-bold text-amber-300 cursor-pointer transition">
+                                    <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
+                                    <span>Reward Photo</span>
+                                    <input type="file" accept="image/*" data-reward-photo="quarterly" class="hidden" />
+                                </label>
+                                <img id="reward-quarterly-thumb" class="w-9 h-9 rounded-lg object-cover border border-amber-500/40 hidden" alt="Quarterly reward preview" />
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button type="button" data-preset-tier="quarterly" data-preset-val="Weekend getaway" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/70 text-[11px] text-slate-300 transition">✈️ Getaway</button>
+                                <button type="button" data-preset-tier="quarterly" data-preset-val="Full luxury spa day" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/70 text-[11px] text-slate-300 transition">🧖 Spa day</button>
+                                <button type="button" data-preset-tier="quarterly" data-preset-val="Dream wishlist splurge" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/70 text-[11px] text-slate-300 transition">💎 Splurge</button>
+                            </div>
+                        </div>
+
+                        <!-- Trophy Cabinet -->
+                        <div class="glass-card rounded-2xl p-4 space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+                                    <i data-lucide="award" class="w-4 h-4 text-amber-400"></i> Trophy Cabinet
+                                </h3>
+                                <div class="flex items-center gap-1.5">
+                                    <button id="open-reward-history-btn" type="button"
+                                        class="px-2 py-0.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-[10px] font-bold text-indigo-300 border border-slate-700/80 transition">
+                                        View log
+                                    </button>
+                                    <span id="trophy-count-pill" class="px-2 py-0.5 rounded-full bg-slate-800 text-[11px] font-bold text-slate-300">0</span>
+                                </div>
+                            </div>
+                            <div id="trophy-empty" class="text-center py-4 text-xs text-slate-500">
+                                No trophies yet. Hit a goal to unlock your first reward!
+                            </div>
+                            <ul id="trophy-list" class="space-y-2 hidden"></ul>
+                        </div>
+                    </div>
+                </section>
+            </main>
+
+            <!-- History & Backup View -->
+            <section id="view-history" class="hidden space-y-4">
+                <!-- Rewards History Log (Tracks Claimed, Unlocked, In Progress & Missed Periods) -->
+                <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-bold text-white flex items-center gap-2">
+                                <i data-lucide="trophy" class="w-4 h-4 text-amber-400"></i> Rewards History
+                            </h2>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Tracks every Weekly, Monthly &amp; Quarterly reward period—earned, in progress, or missed.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                            <span id="rh-stat-claimed" class="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">0 claimed</span>
+                            <span id="rh-stat-missed" class="px-2.5 py-1 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400">0 missed</span>
+                        </div>
+                    </div>
+
+                    <!-- Tier Filter Pills -->
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" data-rh-filter="all" class="rh-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white transition">All</button>
+                        <button type="button" data-rh-filter="weekly" class="rh-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900/90 text-slate-300 hover:text-white border border-slate-800 transition">Weekly</button>
+                        <button type="button" data-rh-filter="monthly" class="rh-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900/90 text-slate-300 hover:text-white border border-slate-800 transition">Monthly</button>
+                        <button type="button" data-rh-filter="quarterly" class="rh-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900/90 text-slate-300 hover:text-white border border-slate-800 transition">Quarterly</button>
+                    </div>
+
+                    <ul id="reward-history-list" class="space-y-2 text-xs text-slate-300"></ul>
+                </div>
+
+                <!-- Completed Tasks & Backup Card -->
+                <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-bold text-white flex items-center gap-2">
+                                <i data-lucide="history" class="w-4 h-4 text-indigo-400"></i> Completed History
+                            </h2>
+                            <p id="autosave-status" class="text-[11px] text-emerald-400 font-semibold mt-0.5">Auto-saved locally</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button id="export-backup-btn" type="button"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/35 text-indigo-300 text-xs font-bold transition">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Backup
+                            </button>
+                            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-bold cursor-pointer transition">
+                                <i data-lucide="upload" class="w-3.5 h-3.5"></i> Import Backup
+                                <input id="import-backup-input" type="file" accept="application/json" class="hidden" />
+                            </label>
+                        </div>
+                    </div>
+                    <ul id="history-list" class="space-y-2 text-xs text-slate-300"></ul>
+                </div>
+            </section>
+
+            <!-- Personal Profile Page View -->
+            <section id="view-profile" class="hidden space-y-4">
+                <div class="glass-card rounded-3xl p-5 sm:p-6 space-y-6">
+                    <!-- Profile Page Header -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800/80">
+                        <div class="flex items-center gap-2.5">
+                            <button id="profile-back-btn" type="button"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-xs font-bold text-slate-200 transition">
+                                <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Dashboard
+                            </button>
+                            <h2 class="text-base sm:text-lg font-extrabold text-white">Your Profile</h2>
+                        </div>
+                        <button id="logout-btn" type="button"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-400 text-xs font-bold transition">
+                            <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Log Out
+                        </button>
+                    </div>
+
+                    <!-- Avatar & Quick Stats Row -->
+                    <div class="flex flex-col sm:flex-row items-center sm:items-start gap-5">
+                        <div class="flex flex-col items-center gap-2.5 shrink-0">
+                            <div class="relative w-24 h-24 rounded-3xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 flex items-center justify-center overflow-hidden shadow-xl shadow-indigo-500/25 border-2 border-indigo-400/40">
+                                <img id="profile-page-avatar" class="w-full h-full object-cover hidden" alt="Profile picture" />
+                                <i id="profile-page-avatar-fallback" data-lucide="trophy" class="w-10 h-10 text-white"></i>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold cursor-pointer transition shadow-sm">
+                                    <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                                    <span>Upload Photo</span>
+                                    <input id="profile-avatar-upload" type="file" accept="image/*" class="hidden" />
+                                </label>
+                                <button id="profile-avatar-remove" type="button" title="Remove photo"
+                                    class="hidden p-1.5 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-400 border border-slate-700 transition">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex-1 w-full space-y-3 text-center sm:text-left">
+                            <div>
+                                <h3 id="profile-hero-name" class="text-xl font-black text-white">You</h3>
+                                <p id="profile-hero-handle" class="text-xs font-semibold text-indigo-300">@username</p>
+                                <p id="profile-hero-bio" class="text-xs text-slate-400 mt-1.5">Add a short bio below to personalize your profile.</p>
+                            </div>
+
+                            <!-- Personal Lifetime Stats -->
+                            <div class="grid grid-cols-3 gap-2 pt-1">
+                                <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-3 text-center">
+                                    <p id="profile-stat-tasks" class="text-lg font-black text-white">0</p>
+                                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tasks Done</p>
+                                </div>
+                                <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-3 text-center">
+                                    <p id="profile-stat-pts" class="text-lg font-black text-emerald-400">0</p>
+                                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Pts</p>
+                                </div>
+                                <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-3 text-center">
+                                    <p id="profile-stat-trophies" class="text-lg font-black text-amber-400">0</p>
+                                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Trophies</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- About Me Form -->
+                    <form id="profile-info-form" class="space-y-4 pt-2 border-t border-slate-800/80">
+                        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                            <i data-lucide="id-card" class="w-4 h-4 text-indigo-400"></i> About Me
+                        </h3>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="space-y-1">
+                                <label for="profile-display-name" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Display Name</label>
+                                <input id="profile-display-name" type="text" maxlength="24" placeholder="Your name"
+                                    class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+                            </div>
+                            <div class="space-y-1">
+                                <label for="profile-motto" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Main Goal / Motto</label>
+                                <input id="profile-motto" type="text" maxlength="80" placeholder="e.g., Show up every single day"
+                                    class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+                            </div>
+                        </div>
+
+                        <div class="space-y-1">
+                            <label for="profile-bio-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Bio</label>
+                            <textarea id="profile-bio-input" rows="3" maxlength="240" placeholder="Write a little about yourself, your habits, or what you're working toward..."
+                                class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 resize-none"></textarea>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="space-y-1">
+                                <label for="profile-location" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Location</label>
+                                <input id="profile-location" type="text" maxlength="50" placeholder="e.g., Charlotte, NC"
+                                    class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+                            </div>
+                            <div class="space-y-1">
+                                <label for="profile-birthday" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Birthday</label>
+                                <input id="profile-birthday" type="date"
+                                    class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500" />
+                            </div>
+                            <div class="space-y-1">
+                                <label for="profile-fav-reward" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Favorite Treat</label>
+                                <input id="profile-fav-reward" type="text" maxlength="50" placeholder="e.g., Iced matcha"
+                                    class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between pt-1">
+                            <span id="profile-member-since" class="text-[11px] text-slate-400">Member since today</span>
+                            <button id="profile-save-btn" type="button"
+                                class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-bold transition shadow-lg shadow-indigo-600/25">
+                                Save Profile
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Security / Change Password Section -->
+                    <form id="profile-password-form" class="space-y-3 pt-4 border-t border-slate-800/80">
+                        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i> Account Security
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <input id="profile-current-pw" type="password" placeholder="Current password"
+                                class="bg-slate-950/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+                            <input id="profile-new-pw" type="password" placeholder="New password (min 4)"
+                                class="bg-slate-950/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+                            <button id="profile-change-pw-btn" type="button"
+                                class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-100 transition">
+                                Change Password
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        </div>
+
+        <!-- Native iOS-Style Bottom Tab Bar (Real Mobile & iPhone 18 Pro Max Preview) -->
+        <nav id="mobile-tab-bar" aria-label="Mobile Navigation"
+            class="hidden z-[90] bg-slate-950/95 backdrop-blur-xl border-t border-slate-800/90 px-2 pt-2 pb-2">
+            <div class="grid grid-cols-4 gap-1 max-w-md mx-auto">
+                <button type="button" data-mobile-tab="today"
+                    class="mobile-tab relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-indigo-400 bg-indigo-500/15 transition">
+                    <i data-lucide="check-square" class="w-4 h-4"></i>
+                    <span class="text-[10px] font-bold">Today</span>
+                </button>
+                <button type="button" data-mobile-tab="rollups"
+                    class="mobile-tab relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                    <span class="text-[10px] font-bold">Rollups</span>
+                </button>
+                <button type="button" data-mobile-tab="rewards"
+                    class="mobile-tab relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                    <span id="mobile-rewards-dot" class="hidden absolute top-1.5 right-6 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-slate-950"></span>
+                    <i data-lucide="gift" class="w-4 h-4"></i>
+                    <span class="text-[10px] font-bold">Rewards</span>
+                </button>
+                <button type="button" data-mobile-tab="history"
+                    class="mobile-tab relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                    <span id="mobile-history-badge" class="hidden absolute top-1 right-4 px-1.5 py-0.5 rounded-full bg-indigo-500 text-[9px] font-extrabold text-white leading-none">0</span>
+                    <i data-lucide="history" class="w-4 h-4"></i>
+                    <span class="text-[10px] font-bold">History</span>
+                </button>
+            </div>
+        </nav>
+    </div>
+
+    <!-- ============================================================
+         MODALS
+         ============================================================ -->
+
+    <!-- Edit Task Modal (Title, Schedule Date, Due Time & Reminder) -->
+    <div id="edit-task-modal" class="fixed inset-0 z-[120] hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="glass-card rounded-3xl w-full max-w-md max-h-[88vh] overflow-y-auto p-5 sm:p-6 space-y-4 border-slate-700/80">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                    <i data-lucide="pencil" class="w-4 h-4 text-indigo-400"></i> Edit Task
+                </h3>
+                <button type="button" data-close-modal="edit-task-modal" class="p-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form id="edit-task-form" class="space-y-3.5">
+                <div>
+                    <label for="edit-task-title" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Task Name</label>
+                    <input id="edit-task-title" type="text"
+                        class="w-full bg-slate-950/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+                </div>
+
+                <div id="edit-task-date-wrap" class="space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="edit-task-date" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Schedule Date</label>
+                        <div class="flex items-center gap-1">
+                            <button id="edit-task-today-btn" type="button"
+                                class="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-indigo-500/30 text-[10px] font-bold text-slate-300 hover:text-indigo-200 transition">Today</button>
+                            <button id="edit-task-tomorrow-btn" type="button"
+                                class="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-indigo-500/30 text-[10px] font-bold text-slate-300 hover:text-indigo-200 transition">Tomorrow</button>
+                        </div>
+                    </div>
+                    <input id="edit-task-date" type="date"
+                        class="w-full bg-slate-950/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-200 focus:outline-none focus:border-indigo-500" />
+                </div>
+
+                <div id="edit-task-schedule-wrap" class="rounded-2xl bg-slate-900/70 border border-slate-800 p-3.5 space-y-3">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <div class="flex items-center justify-between gap-1 mb-1">
+                                <label for="edit-task-time" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Due Time</label>
+                                <button id="edit-use-default-time-btn" type="button"
+                                    class="px-1.5 py-0.5 rounded-md bg-slate-800 hover:bg-indigo-500/30 text-[10px] font-bold text-indigo-300 transition">Default</button>
+                            </div>
+                            <input id="edit-task-time" type="time"
+                                class="w-full bg-slate-950/90 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-indigo-500" />
+                        </div>
+                        <div>
+                            <label for="edit-task-reminder" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Reminder</label>
+                            <select id="edit-task-reminder"
+                                class="w-full bg-slate-950/90 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-indigo-500">
+                                <option value="">None</option>
+                                <option value="0">When it's due</option>
+                                <option value="10">10 min before</option>
+                                <option value="20">20 min before</option>
+                                <option value="30">30 min before</option>
+                                <option value="custom">Custom time...</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="edit-custom-mins-wrap" class="hidden">
+                        <label for="edit-task-custom-mins" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Notify me (minutes before)</label>
+                        <input id="edit-task-custom-mins" type="number" min="1" max="1440" value="15"
+                            class="w-full bg-slate-950/90 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-indigo-500" />
+                    </div>
+
+                    <!-- Repeat Checkbox & Frequency Selector (Edit Task) -->
+                    <div class="pt-2.5 border-t border-slate-800/80 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label for="edit-task-repeat-enabled" class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                <input id="edit-task-repeat-enabled" type="checkbox" class="w-4 h-4 rounded accent-indigo-500 cursor-pointer" />
+                                <i data-lucide="repeat" class="w-3.5 h-3.5 text-indigo-400"></i>
+                                <span class="text-xs font-bold text-slate-200">Repeat</span>
+                            </label>
+                            <div id="edit-task-repeat-options" class="hidden flex-wrap items-center gap-1 bg-slate-950/90 p-1 rounded-xl border border-slate-700/80">
+                                <button type="button" data-edit-repeat="daily" class="edit-repeat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition">Daily</button>
+                                <button type="button" data-edit-repeat="weekdays" class="edit-repeat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition">Weekdays</button>
+                                <button type="button" data-edit-repeat="weekends" class="edit-repeat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition">Weekends</button>
+                                <button type="button" data-edit-repeat="weekly" class="edit-repeat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition">Weekly</button>
+                                <button type="button" data-edit-repeat="monthly" class="edit-repeat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition">Monthly</button>
+                                <button type="button" data-edit-repeat="custom" class="edit-repeat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition">Custom</button>
+                            </div>
+                        </div>
+                        <!-- Custom Days of Week Picker (Edit Task) -->
+                        <div id="edit-task-custom-days" class="hidden space-y-1.5">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Choose days</p>
+                            <div class="grid grid-cols-7 gap-1">
+                                <button type="button" data-edit-day="0" class="edit-day-btn py-1.5 rounded-lg text-[11px] font-bold border border-slate-700/80 bg-slate-950/90 text-slate-400 hover:text-white transition">Sun</button>
+                                <button type="button" data-edit-day="1" class="edit-day-btn py-1.5 rounded-lg text-[11px] font-bold border border-slate-700/80 bg-slate-950/90 text-slate-400 hover:text-white transition">Mon</button>
+                                <button type="button" data-edit-day="2" class="edit-day-btn py-1.5 rounded-lg text-[11px] font-bold border border-slate-700/80 bg-slate-950/90 text-slate-400 hover:text-white transition">Tue</button>
+                                <button type="button" data-edit-day="3" class="edit-day-btn py-1.5 rounded-lg text-[11px] font-bold border border-slate-700/80 bg-slate-950/90 text-slate-400 hover:text-white transition">Wed</button>
+                                <button type="button" data-edit-day="4" class="edit-day-btn py-1.5 rounded-lg text-[11px] font-bold border border-slate-700/80 bg-slate-950/90 text-slate-400 hover:text-white transition">Thu</button>
+                                <button type="button" data-edit-day="5" class="edit-day-btn py-1.5 rounded-lg text-[11px] font-bold border border-slate-700/80 bg-slate-950/90 text-slate-400 hover:text-white transition">Fri</button>
+                                <button type="button" data-edit-day="6" class="edit-day-btn py-1.5 rounded-lg text-[11px] font-bold border border-slate-700/80 bg-slate-950/90 text-slate-400 hover:text-white transition">Sat</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" data-close-modal="edit-task-modal"
+                        class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition">Cancel</button>
+                    <button id="edit-task-save-btn" type="button"
+                        class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-lg shadow-indigo-600/25">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Rollup Target Modal -->
+    <div id="target-modal" class="fixed inset-0 z-[120] hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="glass-card rounded-3xl w-full max-w-sm p-5 sm:p-6 space-y-4 border-slate-700/80">
+            <div class="flex items-center justify-between">
+                <h3 id="target-modal-title" class="text-base font-extrabold text-white">Edit Target</h3>
+                <button type="button" data-close-modal="target-modal" class="p-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <form id="target-form" class="space-y-4">
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Target Number of Tasks</label>
+                    <input id="target-value-input" type="number" min="1" max="10000"
+                        class="w-full bg-slate-950/90 border border-slate-700 rounded-xl px-4 py-2.5 text-base font-bold text-white focus:outline-none focus:border-indigo-500" />
+                    <p id="target-pts-preview" class="text-xs text-slate-400 mt-1.5">Equals 100 pts</p>
+                </div>
+                <div class="flex items-center justify-end gap-2">
+                    <button type="button" data-close-modal="target-modal"
+                        class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition">Cancel</button>
+                    <button id="target-save-btn" type="button"
+                        class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">Save Goal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- iOS-Style Phone Notifications & Default Time Modal -->
+    <div id="notif-modal" class="fixed inset-0 z-[120] hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="glass-card rounded-3xl w-full max-w-md max-h-[86vh] overflow-y-auto p-5 sm:p-6 space-y-4 border-slate-700/80">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300">
+                        <i data-lucide="bell-ring" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold text-white leading-tight">Notifications</h3>
+                        <p class="text-[11px] text-slate-400">Daily alerts &amp; default scheduling time</p>
+                    </div>
+                </div>
+                <button type="button" data-close-modal="notif-modal" class="p-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Device Permission Row -->
+            <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-3.5 flex items-center justify-between gap-3">
+                <div>
+                    <p class="text-xs font-bold text-white">Push Notifications</p>
+                    <p id="notif-permission-status" class="text-[11px] text-slate-400 mt-0.5">Allow alerts on this device</p>
+                </div>
+                <button id="request-notif-perm-btn" type="button"
+                    class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition shrink-0">
+                    Enable
+                </button>
+            </div>
+
+            <!-- Grouped iOS Setting Rows -->
+            <div class="rounded-2xl bg-slate-900/80 border border-slate-800 divide-y divide-slate-800/90">
+                <!-- Morning Reminder -->
+                <div class="p-3.5 flex items-center justify-between gap-3">
+                    <label class="flex items-center gap-2.5 cursor-pointer min-w-0">
+                        <input id="morning-reminder-enabled" type="checkbox" class="w-4 h-4 rounded accent-indigo-500" />
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-white">☀️ Morning Check-In</p>
+                            <p class="text-[11px] text-slate-400 truncate">Daily task summary to start your day</p>
+                        </div>
+                    </label>
+                    <input id="morning-reminder-time" type="time" value="07:00"
+                        class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:outline-none focus:border-indigo-500 shrink-0" />
+                </div>
+
+                <!-- Night Unchecked Tasks Reminder -->
+                <div class="p-3.5 flex items-center justify-between gap-3">
+                    <label class="flex items-center gap-2.5 cursor-pointer min-w-0">
+                        <input id="daily-reminder-enabled" type="checkbox" class="w-4 h-4 rounded accent-indigo-500" />
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-white">🌙 Evening Wrap-Up</p>
+                            <p class="text-[11px] text-slate-400 truncate">Nudge me if tasks are still unfinished</p>
+                        </div>
+                    </label>
+                    <input id="daily-reminder-time" type="time" value="22:00"
+                        class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:outline-none focus:border-indigo-500 shrink-0" />
+                </div>
+
+                <!-- Default Task Time -->
+                <div class="p-3.5 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-xs font-bold text-white">⏰ Default Task Time</p>
+                        <p class="text-[11px] text-slate-400 truncate">Quick-fill time when scheduling tasks</p>
+                    </div>
+                    <input id="default-task-time" type="time" value="09:00"
+                        class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:outline-none focus:border-indigo-500 shrink-0" />
+                </div>
+            </div>
+
+            <div class="rounded-2xl bg-indigo-500/10 border border-indigo-500/25 px-3.5 py-2.5 text-[11px] text-indigo-200 leading-relaxed">
+                <strong class="text-white">iPhone Tip:</strong> In Safari, tap <strong>Share → Add to Home Screen</strong> to install MyGoals like a native app and receive push alerts on iOS 16.4+.
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button type="button" data-close-modal="notif-modal"
+                    class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition">Cancel</button>
+                <button id="notif-save-btn" type="button"
+                    class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-lg shadow-indigo-600/25">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Celebration / Rewards Modal (z-[110], strictly behind z-[115] confetti canvas) -->
+    <div id="celebration-modal" class="fixed inset-0 z-[110] hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+        <div class="glass-card rounded-3xl w-full max-w-md max-h-[88vh] overflow-y-auto p-6 text-center space-y-4 border-amber-500/40 relative">
+            <button type="button" data-close-modal="celebration-modal" aria-label="Close celebration"
+                class="absolute top-4 right-4 p-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+
+            <div id="celebration-emoji" class="text-5xl pt-1">🎉</div>
+            <div class="space-y-1">
+                <p id="celebration-tier-label" class="text-xs font-extrabold uppercase tracking-widest text-amber-300">Weekly Reward Unlocked</p>
+                <h3 id="celebration-reward-name" class="text-2xl font-black text-white">Specialty coffee</h3>
+                <p id="celebration-subtext" class="text-xs text-slate-300">Amazing consistency! Celebrate your milestone.</p>
+            </div>
+
+            <div id="celebration-photo-wrap" class="hidden rounded-2xl overflow-hidden border border-slate-700/80 max-h-60 bg-slate-950">
+                <img id="celebration-photo" class="w-full max-h-60 object-cover" alt="Reward photo" />
+            </div>
+
+            <div class="flex items-center justify-center gap-2.5 pt-2">
+                <button id="celebration-replay-btn" type="button"
+                    class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold transition">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i> Replay
+                </button>
+                <button type="button" data-close-modal="celebration-modal"
+                    class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-bold transition shadow-lg shadow-indigo-600/30">
+                    Awesome!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            /* ----------------------------------------------------------------
+               Constants & Storage Keys
+               ---------------------------------------------------------------- */
+            const STORAGE_KEY = 'mygoals_v1_state';
+            const LEGACY_KEYS = ['duogoals_v3_state', 'duogoals_v2_state', 'duogoals_state'];
+            const ACCOUNTS_KEY = 'mygoals_accounts_v1';
+            const SESSION_KEY = 'mygoals_active_user_v1';
+            const THEME_PREF_KEY = 'mygoals_theme_pref_v1';
+            const DAY_NAMES_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+            const QUOTES = [
+                'less overthinking, more checking boxes—you’ve got this.',
+                'celebrate the small wins today; they add up faster than you think.',
+                'steady daily habits beat occasional bursts every single time.',
+                'one checkbox closer to your next reward.',
+                'future you is already grateful for what you finish today.',
+                'keep your streak warm and your momentum light.',
+                'progress over perfection—just tackle the next item on your list.',
+                'consistency looks really good on you.',
+                'turn today’s focus into this week’s celebration.',
+                'tackle the toughest task first, then enjoy the rest of your day.'
+            ];
+
+            const SAMPLE_TASKS = [
+                'Drink 2L of water',
+                '30-minute walk or workout',
+                'Read 20 pages of a book',
+                '10-minute morning stretch',
+                'Clear inbox and messages',
+                'Prep a healthy meal',
+                'Practice a skill for 25 minutes',
+                'Tidy workspace for 10 minutes',
+                'Put phone away 30 minutes before bed',
+                'Write 3 quick gratitude notes'
+            ];
+
+            /* ----------------------------------------------------------------
+               DOM & Safe Event Helpers
+               ---------------------------------------------------------------- */
+            const $ = (id) => document.getElementById(id);
+            const on = (id, eventName, handler) => {
+                const el = $(id);
+                if (el) el.addEventListener(eventName, handler);
+            };
+            const refreshIcons = () => {
+                if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                    window.lucide.createIcons();
+                }
+            };
+
+            /* ----------------------------------------------------------------
+               Date, Period & Formatting Helpers
+               ---------------------------------------------------------------- */
+            function capitalizeFirst(str) {
+                if (!str) return '';
+                return String(str).charAt(0).toUpperCase() + String(str).slice(1);
+            }
+
+            function escapeHtml(str) {
+                return String(str || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function toIsoDate(dateObj) {
+                const dt = dateObj instanceof Date && !isNaN(dateObj.getTime()) ? dateObj : new Date();
+                const y = dt.getFullYear();
+                const m = String(dt.getMonth() + 1).padStart(2, '0');
+                const d = String(dt.getDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            }
+
+            function parseIsoDate(iso) {
+                if (typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+                    const [y, m, d] = iso.split('-').map(Number);
+                    const dt = new Date(y, m - 1, d);
+                    if (!isNaN(dt.getTime())) return dt;
+                }
+                const now = new Date();
+                return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            }
+
+            function safeIsoDate(iso) {
+                if (typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+                    return toIsoDate(parseIsoDate(iso));
+                }
+                return toIsoDate(new Date());
+            }
+
+            function addDaysIso(iso, deltaDays) {
+                const dt = parseIsoDate(iso);
+                dt.setDate(dt.getDate() + deltaDays);
+                return toIsoDate(dt);
+            }
+
+            function formatShortDate(iso) {
+                const d = parseIsoDate(iso);
+                return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            }
+
+            function formatDateBadge(iso) {
+                const clean = safeIsoDate(iso);
+                const today = toIsoDate(new Date());
+                const tomorrow = addDaysIso(today, 1);
+                const yesterday = addDaysIso(today, -1);
+                const short = formatShortDate(clean);
+
+                if (clean === today) return `Today • ${short}`;
+                if (clean === tomorrow) return `Tomorrow • ${short}`;
+                if (clean === yesterday) return `Yesterday • ${short}`;
+                const d = parseIsoDate(clean);
+                const wkDay = d.toLocaleDateString('en-US', { weekday: 'short' });
+                return `${wkDay} • ${short}`;
+            }
+
+            function formatTime12h(timeStr) {
+                if (!timeStr || typeof timeStr !== 'string' || !timeStr.includes(':')) return '';
+                const [hhRaw, mmRaw] = timeStr.split(':');
+                const hh = parseInt(hhRaw, 10);
+                const mm = parseInt(mmRaw, 10);
+                if (!Number.isFinite(hh) || !Number.isFinite(mm)) return '';
+                const suffix = hh >= 12 ? 'PM' : 'AM';
+                const hour12 = hh % 12 || 12;
+                return `${hour12}:${String(mm).padStart(2, '0')} ${suffix}`;
+            }
+
+            function getWeekKey(iso) {
+                const d = parseIsoDate(iso);
+                const day = d.getDay();
+                const diff = day === 0 ? -6 : 1 - day;
+                d.setDate(d.getDate() + diff);
+                return toIsoDate(d);
+            }
+
+            function getPeriodBounds(iso) {
+                const d = parseIsoDate(iso);
+                const year = d.getFullYear();
+                const month = d.getMonth();
+
+                const wkStartDate = parseIsoDate(getWeekKey(iso));
+                const wkEndDate = new Date(wkStartDate);
+                wkEndDate.setDate(wkStartDate.getDate() + 6);
+                const weekStart = toIsoDate(wkStartDate);
+                const weekEnd = toIsoDate(wkEndDate);
+                const weekLabel = `${formatShortDate(weekStart)} – ${formatShortDate(weekEnd)}`;
+
+                const moStartDate = new Date(year, month, 1);
+                const moEndDate = new Date(year, month + 1, 0);
+                const monthStart = toIsoDate(moStartDate);
+                const monthEnd = toIsoDate(moEndDate);
+                const monthName = moStartDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+                const monthLabel = `${monthName} • ${moEndDate.getDate()} days`;
+
+                const qIndex = Math.floor(month / 3);
+                const qStartDate = new Date(year, qIndex * 3, 1);
+                const qEndDate = new Date(year, qIndex * 3 + 3, 0);
+                const quarterStart = toIsoDate(qStartDate);
+                const quarterEnd = toIsoDate(qEndDate);
+                const qDays = Math.round((qEndDate - qStartDate) / 86400000) + 1;
+                const quarterLabel = `Q${qIndex + 1} ${year} • ${qDays} days`;
+
+                return {
+                    weekStart, weekEnd, weekLabel,
+                    monthStart, monthEnd, monthLabel,
+                    quarterStart, quarterEnd, quarterLabel,
+                    weekKey: weekStart,
+                    monthKey: `${year}-${String(month + 1).padStart(2, '0')}`,
+                    quarterKey: `${year}-Q${qIndex + 1}`
+                };
+            }
+
+            function uid(prefix = 'id') {
+                return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+            }
+
+            function simpleHash(str) {
+                let h = 2166136261;
+                const s = String(str || '');
+                for (let i = 0; i < s.length; i++) {
+                    h ^= s.charCodeAt(i);
+                    h = Math.imul(h, 16777619);
+                }
+                return 'h_' + (h >>> 0).toString(16).padStart(8, '0');
+            }
+
+            /* ----------------------------------------------------------------
+               Accounts & Session Storage
+               ---------------------------------------------------------------- */
+            function loadAccounts() {
+                try {
+                    const raw = localStorage.getItem(ACCOUNTS_KEY);
+                    if (!raw) return {};
+                    const parsed = JSON.parse(raw);
+                    return parsed && typeof parsed === 'object' ? parsed : {};
+                } catch (e) {
+                    return {};
+                }
+            }
+
+            function saveAccounts(accounts) {
+                try {
+                    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+                } catch (e) {
+                    showToast('Storage full — try smaller images.', 'gold');
+                }
+            }
+
+            function getUserStateKey(usernameLower) {
+                return usernameLower ? `mygoals_user_state_${usernameLower}` : STORAGE_KEY;
+            }
+
+            /* ----------------------------------------------------------------
+               Default State & Safe Merging
+               ---------------------------------------------------------------- */
+            function createDefaultState(displayName = 'You') {
+                return {
+                    profile: {
+                        name: displayName || 'You',
+                        username: '',
+                        avatar: '',
+                        bio: '',
+                        motto: '',
+                        location: '',
+                        birthday: '',
+                        favReward: ''
+                    },
+                    targets: { daily: 10, weekly: 70, monthly: 310, quarterly: 920 },
+                    rewards: {
+                        weekly: { text: 'Specialty coffee', photo: '' },
+                        monthly: { text: 'Nice dinner out', photo: '' },
+                        quarterly: { text: 'Weekend getaway', photo: '' }
+                    },
+                    tasksByDate: {},
+                    recurringRules: [],
+                    bonusByWeek: {},
+                    claimedKeys: { weekly: {}, monthly: {}, quarterly: {} },
+                    rewardSnapshots: { weekly: {}, monthly: {}, quarterly: {} },
+                    trophies: [],
+                    morningReminder: { enabled: false, time: '07:00', lastSentDate: '' },
+                    dailyReminder: { enabled: false, time: '22:00', lastSentDate: '' },
+                    defaultTaskTime: '09:00'
+                };
+            }
+
+            function normalizeTask(t) {
+                if (!t || typeof t !== 'object') return null;
+                const title = String(t.title || t.text || '').trim();
+                if (!title) return null;
+                return {
+                    id: t.id || uid('t'),
+                    title,
+                    completed: Boolean(t.completed),
+                    completedAt: t.completedAt || null,
+                    time: typeof t.time === 'string' ? t.time : '',
+                    reminderMins: t.reminderMins === '' || t.reminderMins === null || t.reminderMins === undefined
+                        ? null : Number(t.reminderMins),
+                    reminderSent: Boolean(t.reminderSent),
+                    repeat: t.repeat || null,
+                    repeatDays: Array.isArray(t.repeatDays) ? t.repeatDays.map(Number).filter((n) => n >= 0 && n <= 6) : [],
+                    ruleId: t.ruleId || null,
+                    updatedAt: t.updatedAt || null
+                };
+            }
+
+            function mergeWithDefaults(parsed, fallbackName = 'You') {
+                const def = createDefaultState(fallbackName);
+                if (!parsed || typeof parsed !== 'object') return def;
+
+                const cleanTasks = {};
+                if (parsed.tasksByDate && typeof parsed.tasksByDate === 'object') {
+                    Object.keys(parsed.tasksByDate).forEach((dateKey) => {
+                        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return;
+                        const arr = Array.isArray(parsed.tasksByDate[dateKey]) ? parsed.tasksByDate[dateKey] : [];
+                        const cleaned = arr.map(normalizeTask).filter(Boolean);
+                        if (cleaned.length > 0) cleanTasks[dateKey] = cleaned;
+                    });
+                }
+
+                const cleanBonus = {};
+                if (parsed.bonusByWeek && typeof parsed.bonusByWeek === 'object') {
+                    Object.keys(parsed.bonusByWeek).forEach((wkKey) => {
+                        const arr = Array.isArray(parsed.bonusByWeek[wkKey]) ? parsed.bonusByWeek[wkKey] : [];
+                        const cleaned = arr.map((b) => {
+                            if (!b || typeof b !== 'object') return null;
+                            const title = String(b.title || b.text || '').trim();
+                            if (!title) return null;
+                            return {
+                                id: b.id || uid('b'),
+                                title,
+                                completed: Boolean(b.completed),
+                                completedAt: b.completedAt || null
+                            };
+                        }).filter(Boolean);
+                        if (cleaned.length > 0) cleanBonus[wkKey] = cleaned;
+                    });
+                }
+
+                const cleanRules = Array.isArray(parsed.recurringRules)
+                    ? parsed.recurringRules.filter((r) => r && r.id && r.title && r.freq).map((r) => ({
+                        id: r.id,
+                        title: String(r.title).trim(),
+                        freq: r.freq,
+                        days: Array.isArray(r.days) ? r.days.map(Number).filter((n) => n >= 0 && n <= 6) : [],
+                        startDate: safeIsoDate(r.startDate),
+                        time: typeof r.time === 'string' ? r.time : '',
+                        reminderMins: r.reminderMins === '' || r.reminderMins === null || r.reminderMins === undefined
+                            ? null : Number(r.reminderMins),
+                        deletedDates: Array.isArray(r.deletedDates) ? r.deletedDates : []
+                    }))
+                    : [];
+
+                const legacyName = parsed.players?.p1?.name || parsed.profile?.name || fallbackName || 'You';
+                const legacyAvatar = parsed.players?.p1?.avatar || parsed.profile?.avatar || '';
+
+                const readReward = (tier, fallbackText) => {
+                    const r = parsed.rewards?.[tier];
+                    if (typeof r === 'string') return { text: r || fallbackText, photo: '' };
+                    return {
+                        text: (r && typeof r.text === 'string' && r.text) ? r.text : fallbackText,
+                        photo: (r && typeof r.photo === 'string') ? r.photo : ''
+                    };
+                };
+
+                return {
+                    profile: {
+                        name: legacyName,
+                        username: typeof parsed.profile?.username === 'string' ? parsed.profile.username : '',
+                        avatar: legacyAvatar,
+                        bio: typeof parsed.profile?.bio === 'string' ? parsed.profile.bio : '',
+                        motto: typeof parsed.profile?.motto === 'string' ? parsed.profile.motto : '',
+                        location: typeof parsed.profile?.location === 'string' ? parsed.profile.location : '',
+                        birthday: typeof parsed.profile?.birthday === 'string' ? parsed.profile.birthday : '',
+                        favReward: typeof parsed.profile?.favReward === 'string' ? parsed.profile.favReward : ''
+                    },
+                    targets: {
+                        daily: Math.max(1, Number(parsed.targets?.daily) || def.targets.daily),
+                        weekly: Math.max(1, Number(parsed.targets?.weekly) || def.targets.weekly),
+                        monthly: Math.max(1, Number(parsed.targets?.monthly) || def.targets.monthly),
+                        quarterly: Math.max(1, Number(parsed.targets?.quarterly) || def.targets.quarterly)
+                    },
+                    rewards: {
+                        weekly: readReward('weekly', def.rewards.weekly.text),
+                        monthly: readReward('monthly', def.rewards.monthly.text),
+                        quarterly: readReward('quarterly', def.rewards.quarterly.text)
+                    },
+                    tasksByDate: cleanTasks,
+                    recurringRules: cleanRules,
+                    bonusByWeek: cleanBonus,
+                    claimedKeys: {
+                        weekly: parsed.claimedKeys?.weekly || {},
+                        monthly: parsed.claimedKeys?.monthly || {},
+                        quarterly: parsed.claimedKeys?.quarterly || {}
+                    },
+                    rewardSnapshots: {
+                        weekly: parsed.rewardSnapshots?.weekly || {},
+                        monthly: parsed.rewardSnapshots?.monthly || {},
+                        quarterly: parsed.rewardSnapshots?.quarterly || {}
+                    },
+                    trophies: Array.isArray(parsed.trophies) ? parsed.trophies : [],
+                    morningReminder: {
+                        enabled: Boolean(parsed.morningReminder?.enabled),
+                        time: parsed.morningReminder?.time || '07:00',
+                        lastSentDate: parsed.morningReminder?.lastSentDate || ''
+                    },
+                    dailyReminder: {
+                        enabled: Boolean(parsed.dailyReminder?.enabled),
+                        time: parsed.dailyReminder?.time || '22:00',
+                        lastSentDate: parsed.dailyReminder?.lastSentDate || ''
+                    },
+                    defaultTaskTime: parsed.defaultTaskTime || '09:00'
+                };
+            }
+
+            function loadLegacyRawState() {
+                for (const key of [STORAGE_KEY, ...LEGACY_KEYS]) {
+                    try {
+                        const raw = localStorage.getItem(key);
+                        if (raw) return JSON.parse(raw);
+                    } catch (e) {}
+                }
+                return null;
+            }
+
+            function loadState(usernameLower = '', fallbackName = 'You') {
+                try {
+                    const raw = localStorage.getItem(getUserStateKey(usernameLower));
+                    if (raw) return mergeWithDefaults(JSON.parse(raw), fallbackName);
+                } catch (e) {}
+                return createDefaultState(fallbackName);
+            }
+
+            /* ----------------------------------------------------------------
+               Runtime State
+               ---------------------------------------------------------------- */
+            let activeUsername = '';
+            let state = createDefaultState('You');
+            let activeDate = toIsoDate(new Date());
+            let activeFilter = 'all';
+            let activeView = 'dashboard';
+            let activeMobileTab = 'today';
+            let activeRewardHistoryFilter = 'all';
+            let quoteIndex = Math.floor(Math.random() * QUOTES.length);
+            let soundEnabled = true;
+            let themePref = 'auto';
+            let lastCelebrationTier = 'weekly';
+            let suppressCloudSync = false;
+
+            let newRepeatFreq = 'daily';
+            let newCustomDays = new Set([new Date().getDay()]);
+            let editContext = null;
+            let editRepeatFreq = 'daily';
+            let editCustomDays = new Set([new Date().getDay()]);
+            let editingTargetTier = 'daily';
+            let resetTargetUsername = '';
+
+            function saveState({ syncCloud = true } = {}) {
+                if (!activeUsername) return;
+                try {
+                    localStorage.setItem(getUserStateKey(activeUsername), JSON.stringify(state));
+                    const statusEl = $('autosave-status');
+                    if (statusEl) {
+                        const nowStr = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                        statusEl.textContent = `Auto-saved locally • ${nowStr}`;
+                    }
+                } catch (e) {
+                    showToast('Could not save — image may be too large.', 'gold');
+                }
+                if (syncCloud && !suppressCloudSync && window.MyGoalsBridge?.scheduleCloudSync) {
+                    window.MyGoalsBridge.scheduleCloudSync();
+                }
+            }
+
+            /* ----------------------------------------------------------------
+               Theme, Toasts, Audio, Confetti, Images, Modals, Renderers
+               (Identical to your original app logic, with cloud-wired auth below)
+               ---------------------------------------------------------------- */
+            const systemThemeQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+            const getEffectiveTheme = () => themePref === 'light' ? 'light' : themePref === 'dark' ? 'dark' : (systemThemeQuery?.matches ? 'light' : 'dark');
+
+            function applyTheme() {
+                const effective = getEffectiveTheme();
+                document.documentElement.classList.toggle('light', effective === 'light');
+                document.documentElement.classList.toggle('dark', effective !== 'light');
+                const metaTheme = document.querySelector('meta[name="theme-color"]');
+                if (metaTheme) metaTheme.setAttribute('content', effective === 'light' ? '#f4f6fb' : '#060b19');
+                const labelMap = { auto: 'Theme: Auto', light: 'Theme: Light', dark: 'Theme: Dark' };
+                const shortLabelMap = { auto: 'Auto', light: 'Light', dark: 'Dark' };
+                const iconMap = { auto: 'monitor-smartphone', light: 'sun', dark: 'moon' };
+                if ($('theme-label')) $('theme-label').textContent = labelMap[themePref];
+                if ($('auth-theme-label')) $('auth-theme-label').textContent = shortLabelMap[themePref];
+                document.querySelectorAll('.theme-icon-slot').forEach((slot) => {
+                    slot.innerHTML = `<i data-lucide="${iconMap[themePref]}" class="w-3.5 h-3.5"></i>`;
+                });
+                refreshIcons();
+            }
+
+            function cycleTheme() {
+                const order = ['auto', 'light', 'dark'];
+                themePref = order[(order.indexOf(themePref) + 1) % order.length];
+                try { localStorage.setItem(THEME_PREF_KEY, themePref); } catch (e) {}
+                applyTheme();
+                playSfx('click');
+                showToast(`Theme set to ${capitalizeFirst(themePref)}`, 'info');
+            }
+
+            function showToast(message, variant = 'info') {
+                const container = $('toast-container');
+                if (!container) return;
+                const el = document.createElement('div');
+                const isLight = getEffectiveTheme() === 'light';
+                const styles = {
+                    info: isLight ? 'toast-light-info border' : 'bg-slate-900/95 border border-indigo-500/40 text-slate-100',
+                    success: isLight ? 'toast-light-success border' : 'bg-emerald-950/95 border border-emerald-500/50 text-emerald-100',
+                    gold: isLight ? 'toast-light-gold border' : 'bg-amber-950/95 border border-amber-500/50 text-amber-100'
+                };
+                el.className = `pointer-events-auto rounded-2xl px-3.5 py-2.5 text-xs font-bold shadow-xl backdrop-blur-md transition-all duration-300 opacity-0 translate-y-1 ${styles[variant] || styles.info}`;
+                el.textContent = message;
+                container.appendChild(el);
+                requestAnimationFrame(() => el.classList.remove('opacity-0', 'translate-y-1'));
+                setTimeout(() => { el.classList.add('opacity-0', '-translate-y-1'); setTimeout(() => el.remove(), 300); }, 2800);
+            }
+
+            async function ensureAudioReady() {
+                if (!soundEnabled || typeof Tone === 'undefined') return false;
+                try { if (Tone.context?.state !== 'running') await Tone.start(); return true; } catch (e) { return false; }
+            }
+            async function playSfx(type) {
+                if (!(await ensureAudioReady())) return;
+                const now = Tone.now();
+                try {
+                    const synth = new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.004, decay: 0.12, sustain: 0, release: 0.08 } }).toDestination();
+                    synth.volume.value = -16;
+                    if (type === 'task-done' || type === 'bonus-done') synth.triggerAttackRelease('C6', '16n', now);
+                    else if (type === 'add') synth.triggerAttackRelease('A5', '32n', now);
+                    else if (type === 'delete') synth.triggerAttackRelease('D5', '32n', now);
+                    else synth.triggerAttackRelease('A5', '64n', now);
+                    setTimeout(() => { try { synth.dispose(); } catch (e) {} }, 400);
+                } catch (e) {}
+            }
+            function updateSoundUI() {
+                if ($('sound-label')) $('sound-label').textContent = soundEnabled ? 'Sound On' : 'Muted';
+                document.querySelectorAll('.sound-icon-slot').forEach((slot) => {
+                    slot.innerHTML = `<i data-lucide="${soundEnabled ? 'volume-2' : 'volume-x'}" class="w-3.5 h-3.5"></i>`;
+                });
+                refreshIcons();
+            }
+            function toggleSound() { soundEnabled = !soundEnabled; updateSoundUI(); showToast(soundEnabled ? 'Sound effects enabled' : 'Sound effects muted', 'info'); }
+
+            function openModal(id) { const el = $(id); if (el) { el.classList.remove('hidden'); el.classList.add('flex'); refreshIcons(); } }
+            function closeModal(id) { const el = $(id); if (el) { el.classList.add('hidden'); el.classList.remove('flex'); } }
+            function updateIphoneClock() {
+                const c = $('iphone-clock'); if (!c) return;
+                const n = new Date();
+                c.textContent = `${n.getHours() % 12 || 12}:${String(n.getMinutes()).padStart(2, '0')}`;
+            }
+            const isCompactLayout = () => document.body.classList.contains('iphone-preview') || window.innerWidth < 640;
+
+            function launchConfetti(tier = 'weekly') {
+                const canvas = $('celebration-canvas');
+                if (!canvas) return;
+                const ctx = canvas.getContext('2d');
+                canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+                canvas.classList.remove('hidden');
+                const colors = ['#fbbf24', '#818cf8', '#34d399', '#38bdf8', '#f472b6'];
+                const parts = Array.from({ length: tier === 'quarterly' ? 140 : 75 }, () => ({
+                    x: canvas.width / 2, y: canvas.height * 0.4,
+                    vx: (Math.random() - 0.5) * 14, vy: -4 - Math.random() * 9,
+                    size: 5 + Math.random() * 5, color: colors[Math.floor(Math.random() * colors.length)], alpha: 1
+                }));
+                const step = () => {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    let alive = 0;
+                    for (const p of parts) {
+                        p.x += p.vx; p.y += p.vy; p.vy += 0.25; p.alpha -= 0.012;
+                        if (p.alpha > 0) { alive++; ctx.globalAlpha = p.alpha; ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.size, p.size * 0.6); }
+                    }
+                    if (alive) requestAnimationFrame(step); else canvas.classList.add('hidden');
+                };
+                requestAnimationFrame(step);
+            }
+
+            function triggerCelebration(tier, isClaim = false) {
+                lastCelebrationTier = tier;
+                const r = state.rewards[tier] || { text: 'Treat yourself!', photo: '' };
+                if ($('celebration-tier-label')) $('celebration-tier-label').textContent = `${capitalizeFirst(tier)} Reward ${isClaim ? 'Claimed!' : 'Preview'}`;
+                if ($('celebration-reward-name')) $('celebration-reward-name').textContent = r.text;
+                openModal('celebration-modal');
+                launchConfetti(tier);
+                playSfx('task-done');
+            }
+
+            function ruleMatchesDate(rule, isoDate) {
+                if (!rule || isoDate < rule.startDate || rule.deletedDates?.includes(isoDate)) return false;
+                const d = parseIsoDate(isoDate); const start = parseIsoDate(rule.startDate); const dow = d.getDay();
+                if (rule.freq === 'daily') return true;
+                if (rule.freq === 'weekdays') return dow >= 1 && dow <= 5;
+                if (rule.freq === 'weekends') return dow === 0 || dow === 6;
+                if (rule.freq === 'weekly') return dow === start.getDay();
+                if (rule.freq === 'monthly') return d.getDate() === Math.min(start.getDate(), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate());
+                if (rule.freq === 'custom') return Array.isArray(rule.days) && rule.days.includes(dow);
+                return false;
+            }
+
+            function ensureRecurringTasksForDate(isoDate) {
+                if (!state.recurringRules?.length) return;
+                const clean = safeIsoDate(isoDate);
+                state.tasksByDate[clean] = state.tasksByDate[clean] || [];
+                let added = false;
+                for (const rule of state.recurringRules) {
+                    if (!ruleMatchesDate(rule, clean) || state.tasksByDate[clean].some((t) => t.ruleId === rule.id)) continue;
+                    state.tasksByDate[clean].push({
+                        id: uid('t'), title: rule.title, completed: false, completedAt: null,
+                        time: rule.time || '', reminderMins: rule.reminderMins, reminderSent: false,
+                        repeat: rule.freq, repeatDays: rule.days || [], ruleId: rule.id
+                    });
+                    added = true;
+                }
+                if (added) saveState({ syncCloud: false });
+            }
+
+            function computeRollups(isoDate) {
+                const bounds = getPeriodBounds(isoDate);
+                let dC = 0, wC = 0, mC = 0, qC = 0;
+                Object.entries(state.tasksByDate).forEach(([dKey, list]) => {
+                    const done = (list || []).filter((t) => t?.completed).length;
+                    if (!done) return;
+                    if (dKey === isoDate) dC += done;
+                    if (dKey >= bounds.weekStart && dKey <= bounds.weekEnd) wC += done;
+                    if (dKey >= bounds.monthStart && dKey <= bounds.monthEnd) mC += done;
+                    if (dKey >= bounds.quarterStart && dKey <= bounds.quarterEnd) qC += done;
+                });
+                Object.entries(state.bonusByWeek).forEach(([wkKey, list]) => {
+                    const done = (list || []).filter((b) => b?.completed).length * 2;
+                    if (!done) return;
+                    if (wkKey === bounds.weekKey) wC += done;
+                    if (wkKey >= bounds.monthStart && wkKey <= bounds.monthEnd) mC += done;
+                    if (wkKey >= bounds.quarterStart && wkKey <= bounds.quarterEnd) qC += done;
+                });
+                return {
+                    bounds,
+                    daily: { count: dC, target: state.targets.daily, pts: dC * 10, targetPts: state.targets.daily * 10 },
+                    weekly: { count: wC, target: state.targets.weekly, pts: wC * 10, targetPts: state.targets.weekly * 10 },
+                    monthly: { count: mC, target: state.targets.monthly, pts: mC * 10, targetPts: state.targets.monthly * 10 },
+                    quarterly: { count: qC, target: state.targets.quarterly, pts: qC * 10, targetPts: state.targets.quarterly * 10 }
+                };
+            }
+
+            function syncProfileDisplays() {
+                const name = (state.profile?.name || 'You').trim() || 'You';
+                if ($('user-name-input') && document.activeElement !== $('user-name-input')) $('user-name-input').value = name;
+                if ($('quote-greeting')) $('quote-greeting').textContent = `Hi ${name},`;
+                if ($('quote-text')) $('quote-text').textContent = capitalizeFirst(QUOTES[quoteIndex % QUOTES.length]);
+            }
+
+            function renderAll() {
+                activeDate = safeIsoDate(activeDate);
+                ensureRecurringTasksForDate(activeDate);
+                if ($('active-date-input')) $('active-date-input').value = activeDate;
+                if ($('add-card-date-badge')) $('add-card-date-badge').textContent = formatDateBadge(activeDate);
+                syncProfileDisplays();
+                const rollups = computeRollups(activeDate);
+                ['daily', 'weekly', 'monthly', 'quarterly'].forEach((tier) => {
+                    const d = rollups[tier];
+                    const pct = Math.min(100, Math.round((d.count / Math.max(1, d.target)) * 100));
+                    if ($(`${tier}-count`)) $(`${tier}-count`).textContent = `${d.count} / ${d.target}`;
+                    if ($(`${tier}-pct`)) $(`${tier}-pct`).textContent = `${pct}%`;
+                    if ($(`${tier}-bar`)) $(`${tier}-bar`).style.width = `${pct}%`;
+                    if ($(`${tier}-pts`)) $(`${tier}-pts`).textContent = `${d.pts} / ${d.targetPts} pts`;
+                });
+                const tasks = (state.tasksByDate[activeDate] || []).filter((t) => activeFilter === 'active' ? !t.completed : activeFilter === 'done' ? t.completed : true);
+                if ($('daily-task-count-pill')) $('daily-task-count-pill').textContent = String((state.tasksByDate[activeDate] || []).length);
+                const listEl = $('daily-tasks-list');
+                const emptyEl = $('tasks-empty-state');
+                if (listEl && emptyEl) {
+                    emptyEl.classList.toggle('hidden', tasks.length > 0);
+                    listEl.classList.toggle('hidden', tasks.length === 0);
+                    listEl.innerHTML = tasks.map((t) => `
+                        <li class="flex items-center justify-between gap-2 p-3 rounded-2xl border ${t.completed ? 'bg-emerald-950/20 border-emerald-500/30' : 'bg-slate-900/75 border-slate-800'}">
+                            <button type="button" data-toggle-task="${escapeHtml(t.id)}" class="flex items-center gap-3 flex-1 text-left">
+                                <span class="w-5 h-5 rounded-lg border flex items-center justify-center ${t.completed ? 'bg-emerald-500 border-emerald-400 text-slate-950' : 'border-slate-600'}">✓</span>
+                                <span class="text-sm font-semibold ${t.completed ? 'line-through text-slate-400' : 'text-slate-100'}">${escapeHtml(t.title)}</span>
+                            </button>
+                            <button type="button" data-delete-task="${escapeHtml(t.id)}" class="p-1.5 rounded-xl bg-slate-800 text-slate-400 hover:text-rose-400">✕</button>
+                        </li>
+                    `).join('');
+                }
+                refreshIcons();
+            }
+
+            /* ----------------------------------------------------------------
+               Auth Handlers (Supabase first, local fallback if sb is null)
+               ---------------------------------------------------------------- */
+            function showAuthMessage(msg, type = 'error') {
+                const el = $('auth-message');
+                if (!el) return;
+                if (!msg) { el.classList.add('hidden'); return; }
+                el.classList.remove('hidden');
+                el.textContent = msg;
+                el.className = type === 'success'
+                    ? 'rounded-2xl px-3.5 py-2.5 text-xs font-semibold border bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                    : 'rounded-2xl px-3.5 py-2.5 text-xs font-semibold border bg-rose-500/15 border-rose-500/35 text-rose-300';
+            }
+
+            function setAuthMode(mode) {
+                showAuthMessage('');
+                $('login-form')?.classList.toggle('hidden', mode !== 'login');
+                $('signup-form')?.classList.toggle('hidden', mode !== 'signup');
+                $('reset-form')?.classList.toggle('hidden', mode !== 'reset');
+                $('auth-tabs')?.classList.toggle('hidden', mode === 'reset');
+                refreshIcons();
+            }
+
+            function enterAppForUser(usernameLower, keepLoggedIn = true) {
+                activeUsername = usernameLower;
+                try {
+                    if (keepLoggedIn) localStorage.setItem(SESSION_KEY, usernameLower);
+                    sessionStorage.setItem(SESSION_KEY, usernameLower);
+                } catch (e) {}
+                state = loadState(usernameLower, state.profile?.name || usernameLower);
+                $('auth-screen')?.classList.add('hidden');
+                $('app-shell')?.classList.remove('hidden');
+                renderAll();
+            }
+
+            function showAuthScreen(defaultMode = 'login') {
+                activeUsername = '';
+                try { localStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+                $('app-shell')?.classList.add('hidden');
+                $('auth-screen')?.classList.remove('hidden');
+                setAuthMode(defaultMode);
+            }
+
+            async function handleSignup() {
+                const displayName = ($('signup-name')?.value || '').trim();
+                const rawUser = ($('signup-username')?.value || '').trim();
+                const pw = $('signup-password')?.value || '';
+                const confirmPw = $('signup-confirm')?.value || '';
+                const keepLoggedIn = Boolean($('signup-remember')?.checked);
+                const key = rawUser.toLowerCase().replace(/\s+/g, '');
+
+                if (!displayName || key.length < 2) return showAuthMessage('Enter a display name and username (min 2 chars).');
+                if (pw.length < 6) return showAuthMessage('Password must be at least 6 characters for Supabase Auth.');
+                if (pw !== confirmPw) return showAuthMessage('Passwords do not match.');
+
+                showAuthMessage('Creating account...', 'success');
+                try {
+                    if (window.MyGoalsBridge?.cloudSignUp) {
+                        await window.MyGoalsBridge.cloudSignUp({ username: key, password: pw, displayName, keepLoggedIn });
+                    }
+                    const accounts = loadAccounts();
+                    accounts[key] = { displayUsername: key, displayName, passwordHash: simpleHash(pw), createdAt: new Date().toISOString() };
+                    saveAccounts(accounts);
+                    state = createDefaultState(displayName);
+                    state.profile.username = key;
+                    enterAppForUser(key, keepLoggedIn);
+                    showToast(`Welcome, ${displayName}!`, 'success');
+                } catch (err) {
+                    showAuthMessage(err?.message || 'Could not create account.');
+                }
+            }
+
+            async function handleLogin() {
+                const rawUser = ($('login-username')?.value || '').trim();
+                const pw = $('login-password')?.value || '';
+                const keepLoggedIn = Boolean($('login-remember')?.checked);
+                const key = rawUser.toLowerCase();
+                if (!key || !pw) return showAuthMessage('Enter your username and password.');
+
+                showAuthMessage('Signing in...', 'success');
+                try {
+                    if (window.MyGoalsBridge?.cloudSignIn) {
+                        await window.MyGoalsBridge.cloudSignIn({ usernameOrEmail: key, password: pw, keepLoggedIn });
+                    }
+                    enterAppForUser(key, keepLoggedIn);
+                    showToast('Signed in!', 'success');
+                } catch (err) {
+                    showAuthMessage(err?.message || 'Incorrect username or password.');
+                }
+            }
+
+            async function handleLogout() {
+                try { await window.MyGoalsBridge?.cloudSignOut?.(); } catch (e) {}
+                showAuthScreen('login');
+            }
+
+            function bindEvents() {
+                document.querySelectorAll('[data-auth-tab]').forEach((b) => b.addEventListener('click', () => setAuthMode(b.dataset.authTab)));
+                on('show-reset-btn', 'click', () => setAuthMode('reset'));
+                on('back-to-login-btn', 'click', () => setAuthMode('login'));
+                on('login-submit-btn', 'click', handleLogin);
+                on('signup-submit-btn', 'click', handleSignup);
+                on('logout-btn', 'click', handleLogout);
+                on('toggle-theme-btn', 'click', cycleTheme);
+                document.querySelectorAll('[data-trigger-theme]').forEach((b) => b.addEventListener('click', cycleTheme));
+                on('toggle-sound-btn', 'click', toggleSound);
+                on('shuffle-quote-btn', 'click', () => { quoteIndex = (quoteIndex + 1) % QUOTES.length; syncProfileDisplays(); });
+                on('prev-day-btn', 'click', () => { activeDate = addDaysIso(activeDate, -1); renderAll(); });
+                on('next-day-btn', 'click', () => { activeDate = addDaysIso(activeDate, 1); renderAll(); });
+                on('today-btn', 'click', () => { activeDate = toIsoDate(new Date()); renderAll(); });
+
+                const addTask = () => {
+                    const input = $('new-task-input');
+                    const title = (input?.value || '').trim();
+                    if (!title) return;
+                    state.tasksByDate[activeDate] = state.tasksByDate[activeDate] || [];
+                    state.tasksByDate[activeDate].push({ id: uid('t'), title, completed: false, completedAt: null, updatedAt: new Date().toISOString() });
+                    input.value = '';
+                    saveState();
+                    playSfx('add');
+                    renderAll();
+                };
+                on('add-task-btn', 'click', addTask);
+                on('new-task-input', 'keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addTask(); } });
+
+                on('daily-tasks-list', 'click', (e) => {
+                    const tBtn = e.target.closest('[data-toggle-task]');
+                    if (tBtn) {
+                        const task = (state.tasksByDate[activeDate] || []).find((x) => x.id === tBtn.dataset.toggleTask);
+                        if (!task) return;
+                        task.completed = !task.completed;
+                        task.completedAt = task.completed ? new Date().toISOString() : null;
+                        task.updatedAt = new Date().toISOString();
+                        saveState();
+                        playSfx(task.completed ? 'task-done' : 'click');
+                        renderAll();
+                        return;
+                    }
+                    const dBtn = e.target.closest('[data-delete-task]');
+                    if (dBtn) {
+                        state.tasksByDate[activeDate] = (state.tasksByDate[activeDate] || []).filter((x) => x.id !== dBtn.dataset.deleteTask);
+                        saveState();
+                        playSfx('delete');
+                        renderAll();
+                    }
+                });
+
+                document.querySelectorAll('[data-close-modal]').forEach((b) => b.addEventListener('click', () => closeModal(b.dataset.closeModal)));
+            }
+
+            window.MyGoalsBridge = {
+                getState: () => state,
+                getActiveUsername: () => activeUsername,
+                applyCloudState: ({ userId, username, profileRow, settingsRow, taskRows, trophyRows }) => {
+                    suppressCloudSync = true;
+                    try {
+                        const cleanUser = (username || profileRow?.username || userId || 'user').toLowerCase();
+                        activeUsername = cleanUser;
+                        state.profile = {
+                            ...state.profile,
+                            username: profileRow?.username || cleanUser,
+                            name: profileRow?.display_name || state.profile.name || cleanUser,
+                            bio: profileRow?.bio ?? state.profile.bio,
+                            motto: profileRow?.motto ?? state.profile.motto,
+                            location: profileRow?.location ?? state.profile.location,
+                            birthday: profileRow?.birthday ?? state.profile.birthday,
+                            favReward: profileRow?.favorite_treat ?? state.profile.favReward,
+                            avatar: profileRow?.avatar_url ?? state.profile.avatar
+                        };
+                        if (settingsRow) {
+                            themePref = settingsRow.theme || themePref;
+                            state.defaultTaskTime = settingsRow.default_task_time || state.defaultTaskTime;
+                            state.morningReminder = settingsRow.morning_reminder || state.morningReminder;
+                            state.dailyReminder = settingsRow.daily_reminder || state.dailyReminder;
+                            state.targets = settingsRow.targets || state.targets;
+                            state.rewards = settingsRow.rewards || state.rewards;
+                        }
+                        if (Array.isArray(taskRows)) {
+                            const nextMap = {};
+                            for (const r of taskRows) {
+                                if (!nextMap[r.date_key]) nextMap[r.date_key] = [];
+                                nextMap[r.date_key].push({
+                                    id: r.id, title: r.title, completed: Boolean(r.completed),
+                                    time: r.time || '', reminderMins: r.reminder_minutes ?? null,
+                                    repeat: r.repeat_config || null, updatedAt: r.updated_at
+                                });
+                            }
+                            state.tasksByDate = nextMap;
+                        }
+                        if (Array.isArray(trophyRows)) {
+                            state.trophies = trophyRows.map((r) => ({
+                                id: r.id, tier: r.period_type, periodKey: r.period_key,
+                                reward: r.reward_title, status: r.status, claimedAt: r.claimed_at
+                            }));
+                        }
+                        applyTheme();
+                        saveState({ syncCloud: false });
+                        $('auth-screen')?.classList.add('hidden');
+                        $('app-shell')?.classList.remove('hidden');
+                        renderAll();
+                    } finally {
+                        suppressCloudSync = false;
+                    }
+                }
+            };
+
+            function initApp() {
+                try {
+                    const savedTheme = localStorage.getItem(THEME_PREF_KEY);
+                    if (['auto', 'light', 'dark'].includes(savedTheme)) themePref = savedTheme;
+                } catch (e) {}
+                applyTheme();
+                updateSoundUI();
+                updateIphoneClock();
+                bindEvents();
+                showAuthScreen('login');
+            }
+
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initApp);
+            else initApp();
+        })();
+
+        const SUPABASE_URL = 'https://usmeytxnmtxjmemxqpjg.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_4HHNfcuJaxuEdG9BJNUhfQ_OgHyxjk2';
+
+        const sb = window.supabase
+            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+                auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+            })
+            : null;
+
+        let syncTimer = null;
+        let realtimeChannel = null;
+        let keepLoggedInFlag = true;
+        let isHydrating = false;
+
+        function usernameToSyntheticEmail(username) {
+            const clean = String(username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+            return `${clean}@mygoals.local`;
+        }
+
+        async function cloudSignUp({ username, password, displayName, keepLoggedIn = true }) {
+            if (!sb) throw new Error('Supabase client failed to initialize.');
+            keepLoggedInFlag = keepLoggedIn;
+            const cleanUser = String(username || '').trim().toLowerCase();
+            const email = usernameToSyntheticEmail(cleanUser);
+            const { data, error } = await sb.auth.signUp({
+                email,
+                password,
+                options: { data: { username: cleanUser, display_name: displayName || cleanUser } }
+            });
+            if (error) throw error;
+
+            if (data.user && data.session) {
+                await sb.from('profiles').upsert({
+                    id: data.user.id,
+                    username: cleanUser,
+                    display_name: displayName || cleanUser,
+                    updated_at: new Date().toISOString()
+                });
+                await hydrateFromCloud(data.user.id, { offerLocalMigration: true });
+                subscribeRealtime(data.user.id);
+            }
+        }
+
+        async function cloudSignIn({ usernameOrEmail, password, keepLoggedIn = true }) {
+            if (!sb) throw new Error('Supabase client failed to initialize.');
+            keepLoggedInFlag = keepLoggedIn;
+            let email = String(usernameOrEmail || '').trim().toLowerCase();
+            if (!email.includes('@')) {
+                const { data: lookedUp } = await sb.rpc('lookup_email_by_username', { p_username: email });
+                email = lookedUp || usernameToSyntheticEmail(email);
+            }
+            const { data, error } = await sb.auth.signInWithPassword({ email, password });
+            if (error) throw error;
+            await hydrateFromCloud(data.user.id);
+            subscribeRealtime(data.user.id);
+        }
+
+        async function cloudSignOut() {
+            if (realtimeChannel && sb) { await sb.removeChannel(realtimeChannel); realtimeChannel = null; }
+            if (sb) await sb.auth.signOut();
+        }
+
+        async function hydrateFromCloud(userId, { offerLocalMigration = false } = {}) {
+            if (!sb || isHydrating) return;
+            isHydrating = true;
+            try {
+                const [profileRes, settingsRes, tasksRes, trophiesRes] = await Promise.all([
+                    sb.from('profiles').select('*').eq('id', userId).maybeSingle(),
+                    sb.from('user_settings').select('*').eq('user_id', userId).maybeSingle(),
+                    sb.from('tasks').select('*').eq('user_id', userId).is('deleted_at', null),
+                    sb.from('trophies_and_history').select('*').eq('user_id', userId)
+                ]);
+                const currentState = window.MyGoalsBridge?.getState?.() || {};
+                const hasCloudData = Boolean(profileRes.data) || Boolean(settingsRes.data) || (tasksRes.data?.length > 0);
+                if (!hasCloudData && offerLocalMigration && Object.keys(currentState.tasksByDate || {}).length > 0) {
+                    await pushLocalStateToCloud(userId);
+                    return;
+                }
+                window.MyGoalsBridge?.applyCloudState?.({
+                    userId,
+                    username: profileRes.data?.username,
+                    profileRow: profileRes.data,
+                    settingsRow: settingsRes.data,
+                    taskRows: tasksRes.data || [],
+                    trophyRows: trophiesRes.data || []
+                });
+            } finally {
+                isHydrating = false;
+            }
+        }
+
+        function scheduleCloudSync() {
+            if (!sb || isHydrating) return;
+            clearTimeout(syncTimer);
+            syncTimer = setTimeout(async () => {
+                const { data: { session } } = await sb.auth.getSession();
+                if (session?.user) await pushLocalStateToCloud(session.user.id);
+            }, 400);
+        }
+
+        async function pushLocalStateToCloud(userId) {
+            const st = window.MyGoalsBridge?.getState?.();
+            if (!st || !sb) return;
+            const nowIso = new Date().toISOString();
+            const p = st.profile || {};
+            await Promise.all([
+                sb.from('profiles').upsert({
+                    id: userId,
+                    username: p.username || window.MyGoalsBridge.getActiveUsername() || 'user',
+                    display_name: p.name || p.username || 'You',
+                    bio: p.bio || '',
+                    motto: p.motto || '',
+                    location: p.location || '',
+                    birthday: p.birthday || '',
+                    favorite_treat: p.favReward || '',
+                    avatar_url: p.avatar || '',
+                    updated_at: nowIso
+                }),
+                sb.from('user_settings').upsert({
+                    user_id: userId,
+                    theme: document.documentElement.classList.contains('light') ? 'light' : 'dark',
+                    default_task_time: st.defaultTaskTime || '09:00',
+                    morning_reminder: st.morningReminder || {},
+                    daily_reminder: st.dailyReminder || {},
+                    targets: st.targets || {},
+                    rewards: st.rewards || {},
+                    updated_at: nowIso
+                })
+            ]);
+            const taskRows = [];
+            for (const [dateKey, list] of Object.entries(st.tasksByDate || {})) {
+                for (const t of list || []) {
+                    if (!t?.id) continue;
+                    taskRows.push({
+                        id: t.id, user_id: userId, date_key: dateKey, title: t.title || '',
+                        completed: Boolean(t.completed), is_bonus: false, time: t.time || '',
+                        reminder_minutes: t.reminderMins ?? null, repeat_config: t.repeat || null,
+                        updated_at: t.updatedAt || nowIso, deleted_at: null
+                    });
+                }
+            }
+            if (taskRows.length) await sb.from('tasks').upsert(taskRows, { onConflict: 'user_id,id' });
+        }
+
+        function subscribeRealtime(userId) {
+            if (!sb) return;
+            if (realtimeChannel) sb.removeChannel(realtimeChannel);
+            realtimeChannel = sb
+                .channel(`mygoals-${userId}`)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks', filter: `user_id=eq.${userId}` }, () => hydrateFromCloud(userId))
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'user_settings', filter: `user_id=eq.${userId}` }, () => hydrateFromCloud(userId))
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` }, () => hydrateFromCloud(userId))
+                .subscribe();
+        }
+
+        window.MyGoalsBridge = Object.assign(window.MyGoalsBridge || {}, {
+            cloudSignUp,
+            cloudSignIn,
+            cloudSignOut,
+            scheduleCloudSync
+        });
+
+        window.addEventListener('pagehide', () => {
+            if (!keepLoggedInFlag && sb) sb.auth.signOut();
+        });
+
+        sb?.auth.onAuthStateChange(async (_event, session) => {
+            if (session?.user) {
+                await hydrateFromCloud(session.user.id);
+                subscribeRealtime(session.user.id);
+            }
+        });
+    </script>
+</body>
+</html>

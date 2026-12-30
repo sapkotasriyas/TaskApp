@@ -1,0 +1,1051 @@
+<script>
+        (function () {
+            'use strict';
+
+            /* ----------------------------------------------------------------
+               Constants & Storage Keys
+               ---------------------------------------------------------------- */
+            const STORAGE_KEY = 'mygoals_v1_state';
+            const LEGACY_KEYS = ['duogoals_v3_state', 'duogoals_v2_state', 'duogoals_state'];
+            const ACCOUNTS_KEY = 'mygoals_accounts_v1';
+            const SESSION_KEY = 'mygoals_active_user_v1';
+            const THEME_PREF_KEY = 'mygoals_theme_pref_v1';
+            const DAY_NAMES_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+            const QUOTES = [
+                'less overthinking, more checking boxes—you’ve got this.',
+                'celebrate the small wins today; they add up faster than you think.',
+                'steady daily habits beat occasional bursts every single time.',
+                'one checkbox closer to your next reward.',
+                'future you is already grateful for what you finish today.',
+                'keep your streak warm and your momentum light.',
+                'progress over perfection—just tackle the next item on your list.',
+                'consistency looks really good on you.',
+                'turn today’s focus into this week’s celebration.',
+                'tackle the toughest task first, then enjoy the rest of your day.'
+            ];
+
+            const SAMPLE_TASKS = [
+                'Drink 2L of water',
+                '30-minute walk or workout',
+                'Read 20 pages of a book',
+                '10-minute morning stretch',
+                'Clear inbox and messages',
+                'Prep a healthy meal',
+                'Practice a skill for 25 minutes',
+                'Tidy workspace for 10 minutes',
+                'Put phone away 30 minutes before bed',
+                'Write 3 quick gratitude notes'
+            ];
+
+            /* ----------------------------------------------------------------
+               DOM & Safe Event Helpers
+               ---------------------------------------------------------------- */
+            const $ = (id) => document.getElementById(id);
+            const on = (id, eventName, handler) => {
+                const el = $(id);
+                if (el) el.addEventListener(eventName, handler);
+            };
+            const refreshIcons = () => {
+                if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                    window.lucide.createIcons();
+                }
+            };
+
+            /* ----------------------------------------------------------------
+               Date, Period & Formatting Helpers
+               ---------------------------------------------------------------- */
+            function capitalizeFirst(str) {
+                if (!str) return '';
+                return String(str).charAt(0).toUpperCase() + String(str).slice(1);
+            }
+
+            function escapeHtml(str) {
+                return String(str || '')
+                    .replace(/&/g, '&')
+                    .replace(/</g, '<')
+                    .replace(/>/g, '>')
+                    .replace(/"/g, '"')
+                    .replace(/'/g, ''');
+            }
+
+            function toIsoDate(dateObj) {
+                const dt = dateObj instanceof Date && !isNaN(dateObj.getTime()) ? dateObj : new Date();
+                const y = dt.getFullYear();
+                const m = String(dt.getMonth() + 1).padStart(2, '0');
+                const d = String(dt.getDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            }
+
+            function parseIsoDate(iso) {
+                if (typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+                    const [y, m, d] = iso.split('-').map(Number);
+                    const dt = new Date(y, m - 1, d);
+                    if (!isNaN(dt.getTime())) return dt;
+                }
+                const now = new Date();
+                return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            }
+
+            function safeIsoDate(iso) {
+                if (typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+                    return toIsoDate(parseIsoDate(iso));
+                }
+                return toIsoDate(new Date());
+            }
+
+            function addDaysIso(iso, deltaDays) {
+                const dt = parseIsoDate(iso);
+                dt.setDate(dt.getDate() + deltaDays);
+                return toIsoDate(dt);
+            }
+
+            function formatShortDate(iso) {
+                const d = parseIsoDate(iso);
+                return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            }
+
+            function formatDateBadge(iso) {
+                const clean = safeIsoDate(iso);
+                const today = toIsoDate(new Date());
+                const tomorrow = addDaysIso(today, 1);
+                const yesterday = addDaysIso(today, -1);
+                const short = formatShortDate(clean);
+
+                if (clean === today) return `Today • ${short}`;
+                if (clean === tomorrow) return `Tomorrow • ${short}`;
+                if (clean === yesterday) return `Yesterday • ${short}`;
+                const d = parseIsoDate(clean);
+                const wkDay = d.toLocaleDateString('en-US', { weekday: 'short' });
+                return `${wkDay} • ${short}`;
+            }
+
+            function formatTime12h(timeStr) {
+                if (!timeStr || typeof timeStr !== 'string' || !timeStr.includes(':')) return '';
+                const [hhRaw, mmRaw] = timeStr.split(':');
+                const hh = parseInt(hhRaw, 10);
+                const mm = parseInt(mmRaw, 10);
+                if (!Number.isFinite(hh) || !Number.isFinite(mm)) return '';
+                const suffix = hh >= 12 ? 'PM' : 'AM';
+                const hour12 = hh % 12 || 12;
+                return `${hour12}:${String(mm).padStart(2, '0')} ${suffix}`;
+            }
+
+            function getWeekKey(iso) {
+                const d = parseIsoDate(iso);
+                const day = d.getDay();
+                const diff = day === 0 ? -6 : 1 - day;
+                d.setDate(d.getDate() + diff);
+                return toIsoDate(d);
+            }
+
+            function getPeriodBounds(iso) {
+                const d = parseIsoDate(iso);
+                const year = d.getFullYear();
+                const month = d.getMonth();
+
+                const wkStartDate = parseIsoDate(getWeekKey(iso));
+                const wkEndDate = new Date(wkStartDate);
+                wkEndDate.setDate(wkStartDate.getDate() + 6);
+                const weekStart = toIsoDate(wkStartDate);
+                const weekEnd = toIsoDate(wkEndDate);
+                const weekLabel = `${formatShortDate(weekStart)} – ${formatShortDate(weekEnd)}`;
+
+                const moStartDate = new Date(year, month, 1);
+                const moEndDate = new Date(year, month + 1, 0);
+                const monthStart = toIsoDate(moStartDate);
+                const monthEnd = toIsoDate(moEndDate);
+                const monthName = moStartDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+                const monthLabel = `${monthName} • ${moEndDate.getDate()} days`;
+
+                const qIndex = Math.floor(month / 3);
+                const qStartDate = new Date(year, qIndex * 3, 1);
+                const qEndDate = new Date(year, qIndex * 3 + 3, 0);
+                const quarterStart = toIsoDate(qStartDate);
+                const quarterEnd = toIsoDate(qEndDate);
+                const qDays = Math.round((qEndDate - qStartDate) / 86400000) + 1;
+                const quarterLabel = `Q${qIndex + 1} ${year} • ${qDays} days`;
+
+                return {
+                    weekStart, weekEnd, weekLabel,
+                    monthStart, monthEnd, monthLabel,
+                    quarterStart, quarterEnd, quarterLabel,
+                    weekKey: weekStart,
+                    monthKey: `${year}-${String(month + 1).padStart(2, '0')}`,
+                    quarterKey: `${year}-Q${qIndex + 1}`
+                };
+            }
+
+            function uid(prefix = 'id') {
+                return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+            }
+
+            function simpleHash(str) {
+                let h = 2166136261;
+                const s = String(str || '');
+                for (let i = 0; i < s.length; i++) {
+                    h ^= s.charCodeAt(i);
+                    h = Math.imul(h, 16777619);
+                }
+                return 'h_' + (h >>> 0).toString(16).padStart(8, '0');
+            }
+
+            /* ----------------------------------------------------------------
+               Accounts & Session Storage
+               ---------------------------------------------------------------- */
+            function loadAccounts() {
+                try {
+                    const raw = localStorage.getItem(ACCOUNTS_KEY);
+                    if (!raw) return {};
+                    const parsed = JSON.parse(raw);
+                    return parsed && typeof parsed === 'object' ? parsed : {};
+                } catch (e) {
+                    return {};
+                }
+            }
+
+            function saveAccounts(accounts) {
+                try {
+                    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+                } catch (e) {
+                    showToast('Storage full — try smaller images.', 'gold');
+                }
+            }
+
+            function getUserStateKey(usernameLower) {
+                return usernameLower ? `mygoals_user_state_${usernameLower}` : STORAGE_KEY;
+            }
+
+            /* ----------------------------------------------------------------
+               Default State & Safe Merging
+               ---------------------------------------------------------------- */
+            function createDefaultState(displayName = 'You') {
+                return {
+                    profile: {
+                        name: displayName || 'You',
+                        username: '',
+                        avatar: '',
+                        bio: '',
+                        motto: '',
+                        location: '',
+                        birthday: '',
+                        favReward: ''
+                    },
+                    targets: { daily: 10, weekly: 70, monthly: 310, quarterly: 920 },
+                    rewards: {
+                        weekly: { text: 'Specialty coffee', photo: '' },
+                        monthly: { text: 'Nice dinner out', photo: '' },
+                        quarterly: { text: 'Weekend getaway', photo: '' }
+                    },
+                    tasksByDate: {},
+                    recurringRules: [],
+                    bonusByWeek: {},
+                    claimedKeys: { weekly: {}, monthly: {}, quarterly: {} },
+                    rewardSnapshots: { weekly: {}, monthly: {}, quarterly: {} },
+                    trophies: [],
+                    morningReminder: { enabled: false, time: '07:00', lastSentDate: '' },
+                    dailyReminder: { enabled: false, time: '22:00', lastSentDate: '' },
+                    defaultTaskTime: '09:00'
+                };
+            }
+
+            function normalizeTask(t) {
+                if (!t || typeof t !== 'object') return null;
+                const title = String(t.title || t.text || '').trim();
+                if (!title) return null;
+                return {
+                    id: t.id || uid('t'),
+                    title,
+                    completed: Boolean(t.completed),
+                    completedAt: t.completedAt || null,
+                    time: typeof t.time === 'string' ? t.time : '',
+                    reminderMins: t.reminderMins === '' || t.reminderMins === null || t.reminderMins === undefined
+                        ? null : Number(t.reminderMins),
+                    reminderSent: Boolean(t.reminderSent),
+                    repeat: t.repeat || null,
+                    repeatDays: Array.isArray(t.repeatDays) ? t.repeatDays.map(Number).filter((n) => n >= 0 && n <= 6) : [],
+                    ruleId: t.ruleId || null,
+                    updatedAt: t.updatedAt || null
+                };
+            }
+
+            function mergeWithDefaults(parsed, fallbackName = 'You') {
+                const def = createDefaultState(fallbackName);
+                if (!parsed || typeof parsed !== 'object') return def;
+
+                const cleanTasks = {};
+                if (parsed.tasksByDate && typeof parsed.tasksByDate === 'object') {
+                    Object.keys(parsed.tasksByDate).forEach((dateKey) => {
+                        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return;
+                        const arr = Array.isArray(parsed.tasksByDate[dateKey]) ? parsed.tasksByDate[dateKey] : [];
+                        const cleaned = arr.map(normalizeTask).filter(Boolean);
+                        if (cleaned.length > 0) cleanTasks[dateKey] = cleaned;
+                    });
+                }
+
+                const cleanBonus = {};
+                if (parsed.bonusByWeek && typeof parsed.bonusByWeek === 'object') {
+                    Object.keys(parsed.bonusByWeek).forEach((wkKey) => {
+                        const arr = Array.isArray(parsed.bonusByWeek[wkKey]) ? parsed.bonusByWeek[wkKey] : [];
+                        const cleaned = arr.map((b) => {
+                            if (!b || typeof b !== 'object') return null;
+                            const title = String(b.title || b.text || '').trim();
+                            if (!title) return null;
+                            return {
+                                id: b.id || uid('b'),
+                                title,
+                                completed: Boolean(b.completed),
+                                completedAt: b.completedAt || null
+                            };
+                        }).filter(Boolean);
+                        if (cleaned.length > 0) cleanBonus[wkKey] = cleaned;
+                    });
+                }
+
+                const cleanRules = Array.isArray(parsed.recurringRules)
+                    ? parsed.recurringRules.filter((r) => r && r.id && r.title && r.freq).map((r) => ({
+                        id: r.id,
+                        title: String(r.title).trim(),
+                        freq: r.freq,
+                        days: Array.isArray(r.days) ? r.days.map(Number).filter((n) => n >= 0 && n <= 6) : [],
+                        startDate: safeIsoDate(r.startDate),
+                        time: typeof r.time === 'string' ? r.time : '',
+                        reminderMins: r.reminderMins === '' || r.reminderMins === null || r.reminderMins === undefined
+                            ? null : Number(r.reminderMins),
+                        deletedDates: Array.isArray(r.deletedDates) ? r.deletedDates : []
+                    }))
+                    : [];
+
+                const legacyName = parsed.players?.p1?.name || parsed.profile?.name || fallbackName || 'You';
+                const legacyAvatar = parsed.players?.p1?.avatar || parsed.profile?.avatar || '';
+
+                const readReward = (tier, fallbackText) => {
+                    const r = parsed.rewards?.[tier];
+                    if (typeof r === 'string') return { text: r || fallbackText, photo: '' };
+                    return {
+                        text: (r && typeof r.text === 'string' && r.text) ? r.text : fallbackText,
+                        photo: (r && typeof r.photo === 'string') ? r.photo : ''
+                    };
+                };
+
+                return {
+                    profile: {
+                        name: legacyName,
+                        username: typeof parsed.profile?.username === 'string' ? parsed.profile.username : '',
+                        avatar: legacyAvatar,
+                        bio: typeof parsed.profile?.bio === 'string' ? parsed.profile.bio : '',
+                        motto: typeof parsed.profile?.motto === 'string' ? parsed.profile.motto : '',
+                        location: typeof parsed.profile?.location === 'string' ? parsed.profile.location : '',
+                        birthday: typeof parsed.profile?.birthday === 'string' ? parsed.profile.birthday : '',
+                        favReward: typeof parsed.profile?.favReward === 'string' ? parsed.profile.favReward : ''
+                    },
+                    targets: {
+                        daily: Math.max(1, Number(parsed.targets?.daily) || def.targets.daily),
+                        weekly: Math.max(1, Number(parsed.targets?.weekly) || def.targets.weekly),
+                        monthly: Math.max(1, Number(parsed.targets?.monthly) || def.targets.monthly),
+                        quarterly: Math.max(1, Number(parsed.targets?.quarterly) || def.targets.quarterly)
+                    },
+                    rewards: {
+                        weekly: readReward('weekly', def.rewards.weekly.text),
+                        monthly: readReward('monthly', def.rewards.monthly.text),
+                        quarterly: readReward('quarterly', def.rewards.quarterly.text)
+                    },
+                    tasksByDate: cleanTasks,
+                    recurringRules: cleanRules,
+                    bonusByWeek: cleanBonus,
+                    claimedKeys: {
+                        weekly: parsed.claimedKeys?.weekly || {},
+                        monthly: parsed.claimedKeys?.monthly || {},
+                        quarterly: parsed.claimedKeys?.quarterly || {}
+                    },
+                    rewardSnapshots: {
+                        weekly: parsed.rewardSnapshots?.weekly || {},
+                        monthly: parsed.rewardSnapshots?.monthly || {},
+                        quarterly: parsed.rewardSnapshots?.quarterly || {}
+                    },
+                    trophies: Array.isArray(parsed.trophies) ? parsed.trophies : [],
+                    morningReminder: {
+                        enabled: Boolean(parsed.morningReminder?.enabled),
+                        time: parsed.morningReminder?.time || '07:00',
+                        lastSentDate: parsed.morningReminder?.lastSentDate || ''
+                    },
+                    dailyReminder: {
+                        enabled: Boolean(parsed.dailyReminder?.enabled),
+                        time: parsed.dailyReminder?.time || '22:00',
+                        lastSentDate: parsed.dailyReminder?.lastSentDate || ''
+                    },
+                    defaultTaskTime: parsed.defaultTaskTime || '09:00'
+                };
+            }
+
+            function loadLegacyRawState() {
+                for (const key of [STORAGE_KEY, ...LEGACY_KEYS]) {
+                    try {
+                        const raw = localStorage.getItem(key);
+                        if (raw) return JSON.parse(raw);
+                    } catch (e) {}
+                }
+                return null;
+            }
+
+            function loadState(usernameLower = '', fallbackName = 'You') {
+                try {
+                    const raw = localStorage.getItem(getUserStateKey(usernameLower));
+                    if (raw) return mergeWithDefaults(JSON.parse(raw), fallbackName);
+                } catch (e) {}
+                return createDefaultState(fallbackName);
+            }
+
+            /* ----------------------------------------------------------------
+               Runtime State
+               ---------------------------------------------------------------- */
+            let activeUsername = '';
+            let state = createDefaultState('You');
+            let activeDate = toIsoDate(new Date());
+            let activeFilter = 'all';
+            let activeView = 'dashboard';
+            let activeMobileTab = 'today';
+            let activeRewardHistoryFilter = 'all';
+            let quoteIndex = Math.floor(Math.random() * QUOTES.length);
+            let soundEnabled = true;
+            let themePref = 'auto';
+            let lastCelebrationTier = 'weekly';
+            let suppressCloudSync = false;
+
+            let newRepeatFreq = 'daily';
+            let newCustomDays = new Set([new Date().getDay()]);
+            let editContext = null;
+            let editRepeatFreq = 'daily';
+            let editCustomDays = new Set([new Date().getDay()]);
+            let editingTargetTier = 'daily';
+            let resetTargetUsername = '';
+
+            function saveState({ syncCloud = true } = {}) {
+                if (!activeUsername) return;
+                try {
+                    localStorage.setItem(getUserStateKey(activeUsername), JSON.stringify(state));
+                    const statusEl = $('autosave-status');
+                    if (statusEl) {
+                        const nowStr = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                        statusEl.textContent = `Auto-saved locally • ${nowStr}`;
+                    }
+                } catch (e) {
+                    showToast('Could not save — image may be too large.', 'gold');
+                }
+                if (syncCloud && !suppressCloudSync && window.MyGoalsBridge?.scheduleCloudSync) {
+                    window.MyGoalsBridge.scheduleCloudSync();
+                }
+            }
+
+            /* ----------------------------------------------------------------
+               Theme, Toasts, Audio, Confetti, Images, Modals, Renderers
+               (Identical to your original app logic, with cloud-wired auth below)
+               ---------------------------------------------------------------- */
+            const systemThemeQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+            const getEffectiveTheme = () => themePref === 'light' ? 'light' : themePref === 'dark' ? 'dark' : (systemThemeQuery?.matches ? 'light' : 'dark');
+
+            function applyTheme() {
+                const effective = getEffectiveTheme();
+                document.documentElement.classList.toggle('light', effective === 'light');
+                document.documentElement.classList.toggle('dark', effective !== 'light');
+                const metaTheme = document.querySelector('meta[name="theme-color"]');
+                if (metaTheme) metaTheme.setAttribute('content', effective === 'light' ? '#f4f6fb' : '#060b19');
+                const labelMap = { auto: 'Theme: Auto', light: 'Theme: Light', dark: 'Theme: Dark' };
+                const shortLabelMap = { auto: 'Auto', light: 'Light', dark: 'Dark' };
+                const iconMap = { auto: 'monitor-smartphone', light: 'sun', dark: 'moon' };
+                if ($('theme-label')) $('theme-label').textContent = labelMap[themePref];
+                if ($('auth-theme-label')) $('auth-theme-label').textContent = shortLabelMap[themePref];
+                document.querySelectorAll('.theme-icon-slot').forEach((slot) => {
+                    slot.innerHTML = `<i data-lucide="${iconMap[themePref]}" class="w-3.5 h-3.5"></i>`;
+                });
+                refreshIcons();
+            }
+
+            function cycleTheme() {
+                const order = ['auto', 'light', 'dark'];
+                themePref = order[(order.indexOf(themePref) + 1) % order.length];
+                try { localStorage.setItem(THEME_PREF_KEY, themePref); } catch (e) {}
+                applyTheme();
+                playSfx('click');
+                showToast(`Theme set to ${capitalizeFirst(themePref)}`, 'info');
+            }
+
+            function showToast(message, variant = 'info') {
+                const container = $('toast-container');
+                if (!container) return;
+                const el = document.createElement('div');
+                const isLight = getEffectiveTheme() === 'light';
+                const styles = {
+                    info: isLight ? 'toast-light-info border' : 'bg-slate-900/95 border border-indigo-500/40 text-slate-100',
+                    success: isLight ? 'toast-light-success border' : 'bg-emerald-950/95 border border-emerald-500/50 text-emerald-100',
+                    gold: isLight ? 'toast-light-gold border' : 'bg-amber-950/95 border border-amber-500/50 text-amber-100'
+                };
+                el.className = `pointer-events-auto rounded-2xl px-3.5 py-2.5 text-xs font-bold shadow-xl backdrop-blur-md transition-all duration-300 opacity-0 translate-y-1 ${styles[variant] || styles.info}`;
+                el.textContent = message;
+                container.appendChild(el);
+                requestAnimationFrame(() => el.classList.remove('opacity-0', 'translate-y-1'));
+                setTimeout(() => { el.classList.add('opacity-0', '-translate-y-1'); setTimeout(() => el.remove(), 300); }, 2800);
+            }
+
+            async function ensureAudioReady() {
+                if (!soundEnabled || typeof Tone === 'undefined') return false;
+                try { if (Tone.context?.state !== 'running') await Tone.start(); return true; } catch (e) { return false; }
+            }
+            async function playSfx(type) {
+                if (!(await ensureAudioReady())) return;
+                const now = Tone.now();
+                try {
+                    const synth = new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.004, decay: 0.12, sustain: 0, release: 0.08 } }).toDestination();
+                    synth.volume.value = -16;
+                    if (type === 'task-done' || type === 'bonus-done') synth.triggerAttackRelease('C6', '16n', now);
+                    else if (type === 'add') synth.triggerAttackRelease('A5', '32n', now);
+                    else if (type === 'delete') synth.triggerAttackRelease('D5', '32n', now);
+                    else synth.triggerAttackRelease('A5', '64n', now);
+                    setTimeout(() => { try { synth.dispose(); } catch (e) {} }, 400);
+                } catch (e) {}
+            }
+            function updateSoundUI() {
+                if ($('sound-label')) $('sound-label').textContent = soundEnabled ? 'Sound On' : 'Muted';
+                document.querySelectorAll('.sound-icon-slot').forEach((slot) => {
+                    slot.innerHTML = `<i data-lucide="${soundEnabled ? 'volume-2' : 'volume-x'}" class="w-3.5 h-3.5"></i>`;
+                });
+                refreshIcons();
+            }
+            function toggleSound() { soundEnabled = !soundEnabled; updateSoundUI(); showToast(soundEnabled ? 'Sound effects enabled' : 'Sound effects muted', 'info'); }
+
+            function openModal(id) { const el = $(id); if (el) { el.classList.remove('hidden'); el.classList.add('flex'); refreshIcons(); } }
+            function closeModal(id) { const el = $(id); if (el) { el.classList.add('hidden'); el.classList.remove('flex'); } }
+            function updateIphoneClock() {
+                const c = $('iphone-clock'); if (!c) return;
+                const n = new Date();
+                c.textContent = `${n.getHours() % 12 || 12}:${String(n.getMinutes()).padStart(2, '0')}`;
+            }
+            const isCompactLayout = () => document.body.classList.contains('iphone-preview') || window.innerWidth < 640;
+
+            function launchConfetti(tier = 'weekly') {
+                const canvas = $('celebration-canvas');
+                if (!canvas) return;
+                const ctx = canvas.getContext('2d');
+                canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+                canvas.classList.remove('hidden');
+                const colors = ['#fbbf24', '#818cf8', '#34d399', '#38bdf8', '#f472b6'];
+                const parts = Array.from({ length: tier === 'quarterly' ? 140 : 75 }, () => ({
+                    x: canvas.width / 2, y: canvas.height * 0.4,
+                    vx: (Math.random() - 0.5) * 14, vy: -4 - Math.random() * 9,
+                    size: 5 + Math.random() * 5, color: colors[Math.floor(Math.random() * colors.length)], alpha: 1
+                }));
+                const step = () => {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    let alive = 0;
+                    for (const p of parts) {
+                        p.x += p.vx; p.y += p.vy; p.vy += 0.25; p.alpha -= 0.012;
+                        if (p.alpha > 0) { alive++; ctx.globalAlpha = p.alpha; ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.size, p.size * 0.6); }
+                    }
+                    if (alive) requestAnimationFrame(step); else canvas.classList.add('hidden');
+                };
+                requestAnimationFrame(step);
+            }
+
+            function triggerCelebration(tier, isClaim = false) {
+                lastCelebrationTier = tier;
+                const r = state.rewards[tier] || { text: 'Treat yourself!', photo: '' };
+                if ($('celebration-tier-label')) $('celebration-tier-label').textContent = `${capitalizeFirst(tier)} Reward ${isClaim ? 'Claimed!' : 'Preview'}`;
+                if ($('celebration-reward-name')) $('celebration-reward-name').textContent = r.text;
+                openModal('celebration-modal');
+                launchConfetti(tier);
+                playSfx('task-done');
+            }
+
+            function ruleMatchesDate(rule, isoDate) {
+                if (!rule || isoDate < rule.startDate || rule.deletedDates?.includes(isoDate)) return false;
+                const d = parseIsoDate(isoDate); const start = parseIsoDate(rule.startDate); const dow = d.getDay();
+                if (rule.freq === 'daily') return true;
+                if (rule.freq === 'weekdays') return dow >= 1 && dow <= 5;
+                if (rule.freq === 'weekends') return dow === 0 || dow === 6;
+                if (rule.freq === 'weekly') return dow === start.getDay();
+                if (rule.freq === 'monthly') return d.getDate() === Math.min(start.getDate(), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate());
+                if (rule.freq === 'custom') return Array.isArray(rule.days) && rule.days.includes(dow);
+                return false;
+            }
+
+            function ensureRecurringTasksForDate(isoDate) {
+                if (!state.recurringRules?.length) return;
+                const clean = safeIsoDate(isoDate);
+                state.tasksByDate[clean] = state.tasksByDate[clean] || [];
+                let added = false;
+                for (const rule of state.recurringRules) {
+                    if (!ruleMatchesDate(rule, clean) || state.tasksByDate[clean].some((t) => t.ruleId === rule.id)) continue;
+                    state.tasksByDate[clean].push({
+                        id: uid('t'), title: rule.title, completed: false, completedAt: null,
+                        time: rule.time || '', reminderMins: rule.reminderMins, reminderSent: false,
+                        repeat: rule.freq, repeatDays: rule.days || [], ruleId: rule.id
+                    });
+                    added = true;
+                }
+                if (added) saveState({ syncCloud: false });
+            }
+
+            function computeRollups(isoDate) {
+                const bounds = getPeriodBounds(isoDate);
+                let dC = 0, wC = 0, mC = 0, qC = 0;
+                Object.entries(state.tasksByDate).forEach(([dKey, list]) => {
+                    const done = (list || []).filter((t) => t?.completed).length;
+                    if (!done) return;
+                    if (dKey === isoDate) dC += done;
+                    if (dKey >= bounds.weekStart && dKey <= bounds.weekEnd) wC += done;
+                    if (dKey >= bounds.monthStart && dKey <= bounds.monthEnd) mC += done;
+                    if (dKey >= bounds.quarterStart && dKey <= bounds.quarterEnd) qC += done;
+                });
+                Object.entries(state.bonusByWeek).forEach(([wkKey, list]) => {
+                    const done = (list || []).filter((b) => b?.completed).length * 2;
+                    if (!done) return;
+                    if (wkKey === bounds.weekKey) wC += done;
+                    if (wkKey >= bounds.monthStart && wkKey <= bounds.monthEnd) mC += done;
+                    if (wkKey >= bounds.quarterStart && wkKey <= bounds.quarterEnd) qC += done;
+                });
+                return {
+                    bounds,
+                    daily: { count: dC, target: state.targets.daily, pts: dC * 10, targetPts: state.targets.daily * 10 },
+                    weekly: { count: wC, target: state.targets.weekly, pts: wC * 10, targetPts: state.targets.weekly * 10 },
+                    monthly: { count: mC, target: state.targets.monthly, pts: mC * 10, targetPts: state.targets.monthly * 10 },
+                    quarterly: { count: qC, target: state.targets.quarterly, pts: qC * 10, targetPts: state.targets.quarterly * 10 }
+                };
+            }
+
+            function syncProfileDisplays() {
+                const name = (state.profile?.name || 'You').trim() || 'You';
+                if ($('user-name-input') && document.activeElement !== $('user-name-input')) $('user-name-input').value = name;
+                if ($('quote-greeting')) $('quote-greeting').textContent = `Hi ${name},`;
+                if ($('quote-text')) $('quote-text').textContent = capitalizeFirst(QUOTES[quoteIndex % QUOTES.length]);
+            }
+
+            function renderAll() {
+                activeDate = safeIsoDate(activeDate);
+                ensureRecurringTasksForDate(activeDate);
+                if ($('active-date-input')) $('active-date-input').value = activeDate;
+                if ($('add-card-date-badge')) $('add-card-date-badge').textContent = formatDateBadge(activeDate);
+                syncProfileDisplays();
+                const rollups = computeRollups(activeDate);
+                ['daily', 'weekly', 'monthly', 'quarterly'].forEach((tier) => {
+                    const d = rollups[tier];
+                    const pct = Math.min(100, Math.round((d.count / Math.max(1, d.target)) * 100));
+                    if ($(`${tier}-count`)) $(`${tier}-count`).textContent = `${d.count} / ${d.target}`;
+                    if ($(`${tier}-pct`)) $(`${tier}-pct`).textContent = `${pct}%`;
+                    if ($(`${tier}-bar`)) $(`${tier}-bar`).style.width = `${pct}%`;
+                    if ($(`${tier}-pts`)) $(`${tier}-pts`).textContent = `${d.pts} / ${d.targetPts} pts`;
+                });
+                const tasks = (state.tasksByDate[activeDate] || []).filter((t) => activeFilter === 'active' ? !t.completed : activeFilter === 'done' ? t.completed : true);
+                if ($('daily-task-count-pill')) $('daily-task-count-pill').textContent = String((state.tasksByDate[activeDate] || []).length);
+                const listEl = $('daily-tasks-list');
+                const emptyEl = $('tasks-empty-state');
+                if (listEl && emptyEl) {
+                    emptyEl.classList.toggle('hidden', tasks.length > 0);
+                    listEl.classList.toggle('hidden', tasks.length === 0);
+                    listEl.innerHTML = tasks.map((t) => `
+                        <li class="flex items-center justify-between gap-2 p-3 rounded-2xl border ${t.completed ? 'bg-emerald-950/20 border-emerald-500/30' : 'bg-slate-900/75 border-slate-800'}">
+                            <button type="button" data-toggle-task="${escapeHtml(t.id)}" class="flex items-center gap-3 flex-1 text-left">
+                                <span class="w-5 h-5 rounded-lg border flex items-center justify-center ${t.completed ? 'bg-emerald-500 border-emerald-400 text-slate-950' : 'border-slate-600'}">✓</span>
+                                <span class="text-sm font-semibold ${t.completed ? 'line-through text-slate-400' : 'text-slate-100'}">${escapeHtml(t.title)}</span>
+                            </button>
+                            <button type="button" data-delete-task="${escapeHtml(t.id)}" class="p-1.5 rounded-xl bg-slate-800 text-slate-400 hover:text-rose-400">✕</button>
+                        </li>
+                    `).join('');
+                }
+                refreshIcons();
+            }
+
+            /* ----------------------------------------------------------------
+               Auth Handlers (Supabase first, local fallback if sb is null)
+               ---------------------------------------------------------------- */
+            function showAuthMessage(msg, type = 'error') {
+                const el = $('auth-message');
+                if (!el) return;
+                if (!msg) { el.classList.add('hidden'); return; }
+                el.classList.remove('hidden');
+                el.textContent = msg;
+                el.className = type === 'success'
+                    ? 'rounded-2xl px-3.5 py-2.5 text-xs font-semibold border bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                    : 'rounded-2xl px-3.5 py-2.5 text-xs font-semibold border bg-rose-500/15 border-rose-500/35 text-rose-300';
+            }
+
+            function setAuthMode(mode) {
+                showAuthMessage('');
+                $('login-form')?.classList.toggle('hidden', mode !== 'login');
+                $('signup-form')?.classList.toggle('hidden', mode !== 'signup');
+                $('reset-form')?.classList.toggle('hidden', mode !== 'reset');
+                $('auth-tabs')?.classList.toggle('hidden', mode === 'reset');
+                refreshIcons();
+            }
+
+            function enterAppForUser(usernameLower, keepLoggedIn = true) {
+                activeUsername = usernameLower;
+                try {
+                    if (keepLoggedIn) localStorage.setItem(SESSION_KEY, usernameLower);
+                    sessionStorage.setItem(SESSION_KEY, usernameLower);
+                } catch (e) {}
+                state = loadState(usernameLower, state.profile?.name || usernameLower);
+                $('auth-screen')?.classList.add('hidden');
+                $('app-shell')?.classList.remove('hidden');
+                renderAll();
+            }
+
+            function showAuthScreen(defaultMode = 'login') {
+                activeUsername = '';
+                try { localStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+                $('app-shell')?.classList.add('hidden');
+                $('auth-screen')?.classList.remove('hidden');
+                setAuthMode(defaultMode);
+            }
+
+            async function handleSignup() {
+                const displayName = ($('signup-name')?.value || '').trim();
+                const rawUser = ($('signup-username')?.value || '').trim();
+                const pw = $('signup-password')?.value || '';
+                const confirmPw = $('signup-confirm')?.value || '';
+                const keepLoggedIn = Boolean($('signup-remember')?.checked);
+                const key = rawUser.toLowerCase().replace(/\s+/g, '');
+
+                if (!displayName || key.length < 2) return showAuthMessage('Enter a display name and username (min 2 chars).');
+                if (pw.length < 6) return showAuthMessage('Password must be at least 6 characters for Supabase Auth.');
+                if (pw !== confirmPw) return showAuthMessage('Passwords do not match.');
+
+                showAuthMessage('Creating account...', 'success');
+                try {
+                    if (window.MyGoalsBridge?.cloudSignUp) {
+                        await window.MyGoalsBridge.cloudSignUp({ username: key, password: pw, displayName, keepLoggedIn });
+                    }
+                    const accounts = loadAccounts();
+                    accounts[key] = { displayUsername: key, displayName, passwordHash: simpleHash(pw), createdAt: new Date().toISOString() };
+                    saveAccounts(accounts);
+                    state = createDefaultState(displayName);
+                    state.profile.username = key;
+                    enterAppForUser(key, keepLoggedIn);
+                    showToast(`Welcome, ${displayName}!`, 'success');
+                } catch (err) {
+                    showAuthMessage(err?.message || 'Could not create account.');
+                }
+            }
+
+            async function handleLogin() {
+                const rawUser = ($('login-username')?.value || '').trim();
+                const pw = $('login-password')?.value || '';
+                const keepLoggedIn = Boolean($('login-remember')?.checked);
+                const key = rawUser.toLowerCase();
+                if (!key || !pw) return showAuthMessage('Enter your username and password.');
+
+                showAuthMessage('Signing in...', 'success');
+                try {
+                    if (window.MyGoalsBridge?.cloudSignIn) {
+                        await window.MyGoalsBridge.cloudSignIn({ usernameOrEmail: key, password: pw, keepLoggedIn });
+                    }
+                    enterAppForUser(key, keepLoggedIn);
+                    showToast('Signed in!', 'success');
+                } catch (err) {
+                    showAuthMessage(err?.message || 'Incorrect username or password.');
+                }
+            }
+
+            async function handleLogout() {
+                try { await window.MyGoalsBridge?.cloudSignOut?.(); } catch (e) {}
+                showAuthScreen('login');
+            }
+
+            function bindEvents() {
+                document.querySelectorAll('[data-auth-tab]').forEach((b) => b.addEventListener('click', () => setAuthMode(b.dataset.authTab)));
+                on('show-reset-btn', 'click', () => setAuthMode('reset'));
+                on('back-to-login-btn', 'click', () => setAuthMode('login'));
+                on('login-submit-btn', 'click', handleLogin);
+                on('signup-submit-btn', 'click', handleSignup);
+                on('logout-btn', 'click', handleLogout);
+                on('toggle-theme-btn', 'click', cycleTheme);
+                document.querySelectorAll('[data-trigger-theme]').forEach((b) => b.addEventListener('click', cycleTheme));
+                on('toggle-sound-btn', 'click', toggleSound);
+                on('shuffle-quote-btn', 'click', () => { quoteIndex = (quoteIndex + 1) % QUOTES.length; syncProfileDisplays(); });
+                on('prev-day-btn', 'click', () => { activeDate = addDaysIso(activeDate, -1); renderAll(); });
+                on('next-day-btn', 'click', () => { activeDate = addDaysIso(activeDate, 1); renderAll(); });
+                on('today-btn', 'click', () => { activeDate = toIsoDate(new Date()); renderAll(); });
+
+                const addTask = () => {
+                    const input = $('new-task-input');
+                    const title = (input?.value || '').trim();
+                    if (!title) return;
+                    state.tasksByDate[activeDate] = state.tasksByDate[activeDate] || [];
+                    state.tasksByDate[activeDate].push({ id: uid('t'), title, completed: false, completedAt: null, updatedAt: new Date().toISOString() });
+                    input.value = '';
+                    saveState();
+                    playSfx('add');
+                    renderAll();
+                };
+                on('add-task-btn', 'click', addTask);
+                on('new-task-input', 'keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addTask(); } });
+
+                on('daily-tasks-list', 'click', (e) => {
+                    const tBtn = e.target.closest('[data-toggle-task]');
+                    if (tBtn) {
+                        const task = (state.tasksByDate[activeDate] || []).find((x) => x.id === tBtn.dataset.toggleTask);
+                        if (!task) return;
+                        task.completed = !task.completed;
+                        task.completedAt = task.completed ? new Date().toISOString() : null;
+                        task.updatedAt = new Date().toISOString();
+                        saveState();
+                        playSfx(task.completed ? 'task-done' : 'click');
+                        renderAll();
+                        return;
+                    }
+                    const dBtn = e.target.closest('[data-delete-task]');
+                    if (dBtn) {
+                        state.tasksByDate[activeDate] = (state.tasksByDate[activeDate] || []).filter((x) => x.id !== dBtn.dataset.deleteTask);
+                        saveState();
+                        playSfx('delete');
+                        renderAll();
+                    }
+                });
+
+                document.querySelectorAll('[data-close-modal]').forEach((b) => b.addEventListener('click', () => closeModal(b.dataset.closeModal)));
+            }
+
+            window.MyGoalsBridge = {
+                getState: () => state,
+                getActiveUsername: () => activeUsername,
+                applyCloudState: ({ userId, username, profileRow, settingsRow, taskRows, trophyRows }) => {
+                    suppressCloudSync = true;
+                    try {
+                        const cleanUser = (username || profileRow?.username || userId || 'user').toLowerCase();
+                        activeUsername = cleanUser;
+                        state.profile = {
+                            ...state.profile,
+                            username: profileRow?.username || cleanUser,
+                            name: profileRow?.display_name || state.profile.name || cleanUser,
+                            bio: profileRow?.bio ?? state.profile.bio,
+                            motto: profileRow?.motto ?? state.profile.motto,
+                            location: profileRow?.location ?? state.profile.location,
+                            birthday: profileRow?.birthday ?? state.profile.birthday,
+                            favReward: profileRow?.favorite_treat ?? state.profile.favReward,
+                            avatar: profileRow?.avatar_url ?? state.profile.avatar
+                        };
+                        if (settingsRow) {
+                            themePref = settingsRow.theme || themePref;
+                            state.defaultTaskTime = settingsRow.default_task_time || state.defaultTaskTime;
+                            state.morningReminder = settingsRow.morning_reminder || state.morningReminder;
+                            state.dailyReminder = settingsRow.daily_reminder || state.dailyReminder;
+                            state.targets = settingsRow.targets || state.targets;
+                            state.rewards = settingsRow.rewards || state.rewards;
+                        }
+                        if (Array.isArray(taskRows)) {
+                            const nextMap = {};
+                            for (const r of taskRows) {
+                                if (!nextMap[r.date_key]) nextMap[r.date_key] = [];
+                                nextMap[r.date_key].push({
+                                    id: r.id, title: r.title, completed: Boolean(r.completed),
+                                    time: r.time || '', reminderMins: r.reminder_minutes ?? null,
+                                    repeat: r.repeat_config || null, updatedAt: r.updated_at
+                                });
+                            }
+                            state.tasksByDate = nextMap;
+                        }
+                        if (Array.isArray(trophyRows)) {
+                            state.trophies = trophyRows.map((r) => ({
+                                id: r.id, tier: r.period_type, periodKey: r.period_key,
+                                reward: r.reward_title, status: r.status, claimedAt: r.claimed_at
+                            }));
+                        }
+                        applyTheme();
+                        saveState({ syncCloud: false });
+                        $('auth-screen')?.classList.add('hidden');
+                        $('app-shell')?.classList.remove('hidden');
+                        renderAll();
+                    } finally {
+                        suppressCloudSync = false;
+                    }
+                }
+            };
+
+            function initApp() {
+                try {
+                    const savedTheme = localStorage.getItem(THEME_PREF_KEY);
+                    if (['auto', 'light', 'dark'].includes(savedTheme)) themePref = savedTheme;
+                } catch (e) {}
+                applyTheme();
+                updateSoundUI();
+                updateIphoneClock();
+                bindEvents();
+                showAuthScreen('login');
+            }
+
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initApp);
+            else initApp();
+        })();
+
+        const SUPABASE_URL = 'https://usmeytxnmtxjmemxqpjg.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_4HHNfcuJaxuEdG9BJNUhfQ_OgHyxjk2';
+
+        const sb = window.supabase
+            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+                auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+            })
+            : null;
+
+        let syncTimer = null;
+        let realtimeChannel = null;
+        let keepLoggedInFlag = true;
+        let isHydrating = false;
+
+        function usernameToSyntheticEmail(username) {
+            const clean = String(username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+            return `${clean}@mygoals.local`;
+        }
+
+        async function cloudSignUp({ username, password, displayName, keepLoggedIn = true }) {
+            if (!sb) throw new Error('Supabase client failed to initialize.');
+            keepLoggedInFlag = keepLoggedIn;
+            const cleanUser = String(username || '').trim().toLowerCase();
+            const email = usernameToSyntheticEmail(cleanUser);
+            const { data, error } = await sb.auth.signUp({
+                email,
+                password,
+                options: { data: { username: cleanUser, display_name: displayName || cleanUser } }
+            });
+            if (error) throw error;
+
+            if (data.user && data.session) {
+                await sb.from('profiles').upsert({
+                    id: data.user.id,
+                    username: cleanUser,
+                    display_name: displayName || cleanUser,
+                    updated_at: new Date().toISOString()
+                });
+                await hydrateFromCloud(data.user.id, { offerLocalMigration: true });
+                subscribeRealtime(data.user.id);
+            }
+        }
+
+        async function cloudSignIn({ usernameOrEmail, password, keepLoggedIn = true }) {
+            if (!sb) throw new Error('Supabase client failed to initialize.');
+            keepLoggedInFlag = keepLoggedIn;
+            let email = String(usernameOrEmail || '').trim().toLowerCase();
+            if (!email.includes('@')) {
+                const { data: lookedUp } = await sb.rpc('lookup_email_by_username', { p_username: email });
+                email = lookedUp || usernameToSyntheticEmail(email);
+            }
+            const { data, error } = await sb.auth.signInWithPassword({ email, password });
+            if (error) throw error;
+            await hydrateFromCloud(data.user.id);
+            subscribeRealtime(data.user.id);
+        }
+
+        async function cloudSignOut() {
+            if (realtimeChannel && sb) { await sb.removeChannel(realtimeChannel); realtimeChannel = null; }
+            if (sb) await sb.auth.signOut();
+        }
+
+        async function hydrateFromCloud(userId, { offerLocalMigration = false } = {}) {
+            if (!sb || isHydrating) return;
+            isHydrating = true;
+            try {
+                const [profileRes, settingsRes, tasksRes, trophiesRes] = await Promise.all([
+                    sb.from('profiles').select('*').eq('id', userId).maybeSingle(),
+                    sb.from('user_settings').select('*').eq('user_id', userId).maybeSingle(),
+                    sb.from('tasks').select('*').eq('user_id', userId).is('deleted_at', null),
+                    sb.from('trophies_and_history').select('*').eq('user_id', userId)
+                ]);
+                const currentState = window.MyGoalsBridge?.getState?.() || {};
+                const hasCloudData = Boolean(profileRes.data) || Boolean(settingsRes.data) || (tasksRes.data?.length > 0);
+                if (!hasCloudData && offerLocalMigration && Object.keys(currentState.tasksByDate || {}).length > 0) {
+                    await pushLocalStateToCloud(userId);
+                    return;
+                }
+                window.MyGoalsBridge?.applyCloudState?.({
+                    userId,
+                    username: profileRes.data?.username,
+                    profileRow: profileRes.data,
+                    settingsRow: settingsRes.data,
+                    taskRows: tasksRes.data || [],
+                    trophyRows: trophiesRes.data || []
+                });
+            } finally {
+                isHydrating = false;
+            }
+        }
+
+        function scheduleCloudSync() {
+            if (!sb || isHydrating) return;
+            clearTimeout(syncTimer);
+            syncTimer = setTimeout(async () => {
+                const { data: { session } } = await sb.auth.getSession();
+                if (session?.user) await pushLocalStateToCloud(session.user.id);
+            }, 400);
+        }
+
+        async function pushLocalStateToCloud(userId) {
+            const st = window.MyGoalsBridge?.getState?.();
+            if (!st || !sb) return;
+            const nowIso = new Date().toISOString();
+            const p = st.profile || {};
+            await Promise.all([
+                sb.from('profiles').upsert({
+                    id: userId,
+                    username: p.username || window.MyGoalsBridge.getActiveUsername() || 'user',
+                    display_name: p.name || p.username || 'You',
+                    bio: p.bio || '',
+                    motto: p.motto || '',
+                    location: p.location || '',
+                    birthday: p.birthday || '',
+                    favorite_treat: p.favReward || '',
+                    avatar_url: p.avatar || '',
+                    updated_at: nowIso
+                }),
+                sb.from('user_settings').upsert({
+                    user_id: userId,
+                    theme: document.documentElement.classList.contains('light') ? 'light' : 'dark',
+                    default_task_time: st.defaultTaskTime || '09:00',
+                    morning_reminder: st.morningReminder || {},
+                    daily_reminder: st.dailyReminder || {},
+                    targets: st.targets || {},
+                    rewards: st.rewards || {},
+                    updated_at: nowIso
+                })
+            ]);
+            const taskRows = [];
+            for (const [dateKey, list] of Object.entries(st.tasksByDate || {})) {
+                for (const t of list || []) {
+                    if (!t?.id) continue;
+                    taskRows.push({
+                        id: t.id, user_id: userId, date_key: dateKey, title: t.title || '',
+                        completed: Boolean(t.completed), is_bonus: false, time: t.time || '',
+                        reminder_minutes: t.reminderMins ?? null, repeat_config: t.repeat || null,
+                        updated_at: t.updatedAt || nowIso, deleted_at: null
+                    });
+                }
+            }
+            if (taskRows.length) await sb.from('tasks').upsert(taskRows, { onConflict: 'user_id,id' });
+        }
+
+        function subscribeRealtime(userId) {
+            if (!sb) return;
+            if (realtimeChannel) sb.removeChannel(realtimeChannel);
+            realtimeChannel = sb
+                .channel(`mygoals-${userId}`)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks', filter: `user_id=eq.${userId}` }, () => hydrateFromCloud(userId))
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'user_settings', filter: `user_id=eq.${userId}` }, () => hydrateFromCloud(userId))
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` }, () => hydrateFromCloud(userId))
+                .subscribe();
+        }
+
+        window.MyGoalsBridge = Object.assign(window.MyGoalsBridge || {}, {
+            cloudSignUp,
+            cloudSignIn,
+            cloudSignOut,
+            scheduleCloudSync
+        });
+
+        window.addEventListener('pagehide', () => {
+            if (!keepLoggedInFlag && sb) sb.auth.signOut();
+        });
+
+        sb?.auth.onAuthStateChange(async (_event, session) => {
+            if (session?.user) {
+                await hydrateFromCloud(session.user.id);
+                subscribeRealtime(session.user.id);
+            }
+        });
+    </script>

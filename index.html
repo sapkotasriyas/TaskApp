@@ -9,6 +9,10 @@
     <meta name="theme-color" content="#060b19" />
     <title>MyGoals — Personal To-Do &amp; Rewards</title>
 
+    <!-- Supabase Stuff -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+
     <!-- Fonts, Tailwind CSS, Lucide Icons, Tone.js -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -4984,6 +4988,234 @@
                 initApp();
             }
         })();
+        const SUPABASE_URL = 'https://usmeytxnmtxjmemxqpjg.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_4HHNfcuJaxuEdG9BJNUhfQ_OgHyxjk2';
+
+  const sb = window.supabase
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      })
+    : null;
+
+  let syncTimer = null;
+  let realtimeChannel = null;
+  let keepLoggedInFlag = true;
+
+  function usernameToSyntheticEmail(username) {
+    const clean = String(username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+    return `${clean}@mygoals.local`;
+  }
+
+  async function cloudSignUp({ username, password, displayName, keepLoggedIn = true }) {
+    keepLoggedInFlag = keepLoggedIn;
+    const email = usernameToSyntheticEmail(username);
+    const { data, error } = await sb.auth.signUp({
+      email,
+      password,
+      options: { data: { username: username.trim(), display_name: displayName || username.trim() } }
+    });
+    if (error) throw error;
+
+    if (data.user) {
+      await sb.from('profiles').upsert({
+        id: data.user.id,
+        username: username.trim(),
+        display_name: displayName || username.trim(),
+        updated_at: new Date().toISOString()
+      });
+      await hydrateFromCloud(data.user.id, { offerLocalMigration: true });
+      subscribeRealtime(data.user.id);
+    }
+  }
+
+  async function cloudSignIn({ usernameOrEmail, password, keepLoggedIn = true }) {
+    keepLoggedInFlag = keepLoggedIn;
+    let email = String(usernameOrEmail || '').trim();
+    if (!email.includes('@')) {
+      const { data: lookedUp } = await sb.rpc('lookup_email_by_username', { p_username: email });
+      email = lookedUp || usernameToSyntheticEmail(email);
+    }
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+
+    await hydrateFromCloud(data.user.id);
+    subscribeRealtime(data.user.id);
+  }
+
+  async function cloudResetPassword(email) {
+    const redirectTo = `${window.location.origin}${window.location.pathname}`;
+    const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+    if (error) throw error;
+  }
+
+  async function cloudSignOut() {
+    if (realtimeChannel && sb) {
+      await sb.removeChannel(realtimeChannel);
+      realtimeChannel = null;
+    }
+    if (sb) await sb.auth.signOut();
+  }
+
+  async function hydrateFromCloud(userId, { offerLocalMigration = false } = {}) {
+    const [profileRes, settingsRes, tasksRes, trophiesRes] = await Promise.all([
+      sb.from('profiles').select('*').eq('id', userId).maybeSingle(),
+      sb.from('user_settings').select('*').eq('user_id', userId).maybeSingle(),
+      sb.from('tasks').select('*').eq('user_id', userId).is('deleted_at', null),
+      sb.from('trophies_and_history').select('*').eq('user_id', userId)
+    ]);
+
+    const hasCloudData =
+      Boolean(profileRes.data) ||
+      Boolean(settingsRes.data) ||
+      (tasksRes.data && tasksRes.data.length > 0);
+
+    if (!hasCloudData && offerLocalMigration && state && Object.keys(state.tasksByDate || {}).length > 0) {
+      await pushLocalStateToCloud(userId);
+      return;
+    }
+
+    if (profileRes.data) {
+      state.profile = {
+        ...(state.profile || {}),
+        username: profileRes.data.username,
+        displayName: profileRes.data.display_name,
+        bio: profileRes.data.bio,
+        motto: profileRes.data.motto,
+        location: profileRes.data.location,
+        birthday: profileRes.data.birthday,
+        favoriteTreat: profileRes.data.favorite_treat,
+        avatarUrl: profileRes.data.avatar_url
+      };
+    }
+
+    if (settingsRes.data) {
+      state.theme = settingsRes.data.theme || state.theme;
+      state.defaultTaskTime = settingsRes.data.default_task_time || state.defaultTaskTime;
+      state.morningReminder = settingsRes.data.morning_reminder || state.morningReminder;
+      state.dailyReminder = settingsRes.data.daily_reminder || state.dailyReminder;
+      state.targets = settingsRes.data.targets || state.targets;
+      state.rewards = settingsRes.data.rewards || state.rewards;
+    }
+
+    if (Array.isArray(tasksRes.data)) {
+      const nextTasksByDate = {};
+      for (const row of tasksRes.data) {
+        if (!nextTasksByDate[row.date_key]) nextTasksByDate[row.date_key] = [];
+        nextTasksByDate[row.date_key].push({
+          id: row.id,
+          title: row.title,
+          completed: row.completed,
+          isBonus: row.is_bonus,
+          time: row.time,
+          reminderMinutes: row.reminder_minutes,
+          repeat: row.repeat_config,
+          updatedAt: row.updated_at
+        });
+      }
+      state.tasksByDate = nextTasksByDate;
+    }
+
+    if (Array.isArray(trophiesRes.data)) {
+      state.trophies = trophiesRes.data.map((r) => ({
+        id: r.id,
+        tier: r.period_type,
+        periodKey: r.period_key,
+        reward: r.reward_title,
+        status: r.status,
+        score: r.score,
+        target: r.target,
+        claimedAt: r.claimed_at
+      }));
+    }
+
+    saveState();
+    if (typeof renderAll === 'function') renderAll();
+  }
+
+  function scheduleCloudSync() {
+    if (!sb) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(async () => {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session?.user) return;
+      await pushLocalStateToCloud(session.user.id);
+    }, 400);
+  }
+
+  async function pushLocalStateToCloud(userId) {
+    const nowIso = new Date().toISOString();
+    const p = state.profile || {};
+
+    await Promise.all([
+      sb.from('profiles').upsert({
+        id: userId,
+        username: p.username || 'user',
+        display_name: p.displayName || p.username || 'You',
+        bio: p.bio || '',
+        motto: p.motto || '',
+        location: p.location || '',
+        birthday: p.birthday || '',
+        favorite_treat: p.favoriteTreat || '',
+        avatar_url: p.avatarUrl || '',
+        updated_at: nowIso
+      }),
+      sb.from('user_settings').upsert({
+        user_id: userId,
+        theme: state.theme || 'auto',
+        default_task_time: state.defaultTaskTime || '09:00',
+        morning_reminder: state.morningReminder || {},
+        daily_reminder: state.dailyReminder || {},
+        targets: state.targets || {},
+        rewards: state.rewards || {},
+        updated_at: nowIso
+      })
+    ]);
+
+    const taskRows = [];
+    for (const [dateKey, list] of Object.entries(state.tasksByDate || {})) {
+      for (const t of list || []) {
+        if (!t?.id) continue;
+        taskRows.push({
+          id: t.id,
+          user_id: userId,
+          date_key: dateKey,
+          title: t.title || '',
+          completed: Boolean(t.completed),
+          is_bonus: Boolean(t.isBonus),
+          time: t.time || '',
+          reminder_minutes: t.reminderMinutes ?? null,
+          repeat_config: t.repeat || null,
+          updated_at: t.updatedAt || nowIso,
+          deleted_at: null
+        });
+      }
+    }
+    if (taskRows.length) {
+      await sb.from('tasks').upsert(taskRows, { onConflict: 'user_id,id' });
+    }
+  }
+
+  function subscribeRealtime(userId) {
+    if (!sb) return;
+    if (realtimeChannel) sb.removeChannel(realtimeChannel);
+    realtimeChannel = sb
+      .channel(`mygoals-${userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks', filter: `user_id=eq.${userId}` }, () => hydrateFromCloud(userId))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_settings', filter: `user_id=eq.${userId}` }, () => hydrateFromCloud(userId))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` }, () => hydrateFromCloud(userId))
+      .subscribe();
+  }
+
+  window.addEventListener('pagehide', () => {
+    if (!keepLoggedInFlag && sb) sb.auth.signOut();
+  });
+
+  sb?.auth.onAuthStateChange(async (_event, session) => {
+    if (session?.user) {
+      await hydrateFromCloud(session.user.id);
+      subscribeRealtime(session.user.id);
+    }
+  });
     </script>
 </body>
 </html>

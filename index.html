@@ -493,6 +493,23 @@
             border-color: rgba(245, 158, 11, 0.5);
             color: #78350f;
         }
+
+        /* Drag-and-Drop Reordering */
+        .task-drag-handle {
+            touch-action: none;
+            cursor: grab;
+        }
+        .task-drag-handle:active {
+            cursor: grabbing;
+        }
+        .task-item.dragging {
+            opacity: 0.45;
+            transform: scale(0.99);
+            border-color: rgba(129, 140, 248, 0.7) !important;
+        }
+        .task-item.drag-over {
+            border-top: 2px solid #818cf8 !important;
+        }
     </style>
 </head>
 <body class="antialiased selection:bg-indigo-500/30 selection:text-white">
@@ -727,7 +744,7 @@
                                 <div class="min-w-0">
                                     <span class="block text-[9px] font-extrabold uppercase tracking-wider text-indigo-300 leading-none">MyGoals</span>
                                     <span id="user-name-display"
-                                        class="player-name-field block text-xs font-bold text-slate-100 w-24 sm:w-28 truncate leading-tight mt-0.5">You</span>
+                                        class="player-name-field block text-xs font-bold text-slate-100 max-w-[7rem] truncate leading-tight mt-0.5">You</span>
                                 </div>
                             </button>
                         </div>
@@ -754,7 +771,7 @@
                     </div>
 
                     <!-- Center: Desktop Dashboard / History Tabs -->
-                    <div id="desktop-view-tabs" class="desktop-only-bar hidden sm:flex items-center gap-1 bg-slate-900/90 p-1 rounded-2xl border border-slate-800">
+                    <div id="desktop-view-tabs" class="desktop-only-bar hidden sm:flex items-center h-10 gap-1 bg-slate-900/90 p-1 rounded-2xl border border-slate-800">
                         <button type="button" data-view="dashboard"
                             class="view-tab px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white flex items-center gap-1.5 transition shadow-sm">
                             <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Dashboard
@@ -767,7 +784,7 @@
                     </div>
 
                     <!-- Letter-Style Daily Quote Banner (Above filters on iPhone/mobile, below header row on desktop) -->
-                    <section id="quote-banner" class="order-2 sm:order-4 w-full glass-card rounded-2xl px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 border-slate-700/60">
+                    <section id="quote-banner" class="order-4 w-full basis-full glass-card rounded-2xl px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 border-slate-700/60">
                         <div class="flex items-start gap-2.5 min-w-0">
                             <span class="text-base sm:text-lg shrink-0 mt-0.5">✨</span>
                             <div class="min-w-0 space-y-0.5">
@@ -783,19 +800,19 @@
 
                     <!-- Right: Filter Pills + Date Navigator -->
                     <!-- Right: Status Filter Pills + Date Navigator (Full-width stacked rows on mobile/iPhone) -->
-                    <div class="header-filters-wrap order-3 sm:order-3 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
-                        <div id="filter-pills" class="grid grid-cols-3 sm:flex items-center gap-1 bg-slate-900/90 p-1 rounded-2xl border border-slate-800 w-full sm:w-auto">
+                    <div class="header-filters-wrap order-3 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                        <div id="filter-pills" class="grid grid-cols-3 sm:flex items-center sm:h-10 gap-1 bg-slate-900/90 p-1 rounded-2xl border border-slate-800 w-full sm:w-auto">
                             <button type="button" data-filter="all" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white text-center transition">All</button>
                             <button type="button" data-filter="active" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300 hover:text-white text-center transition">Active</button>
                             <button type="button" data-filter="done" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300 hover:text-white text-center transition">Done</button>
                         </div>
-                        <div class="date-nav-bar flex items-center justify-between sm:justify-start gap-1.5 bg-slate-900/90 px-2.5 py-1.5 rounded-2xl border border-slate-800 w-full sm:w-auto overflow-hidden">
+                        <div class="date-nav-bar flex items-center justify-between sm:justify-start sm:h-10 gap-1.5 bg-slate-900/90 px-2.5 py-1.5 rounded-2xl border border-slate-800 w-full sm:w-auto overflow-hidden">
                             <div class="flex items-center gap-1 min-w-0 flex-1 overflow-hidden">
                                 <button id="prev-day-btn" type="button" class="p-1.5 text-slate-400 hover:text-white transition shrink-0" title="Previous day">
                                     <i data-lucide="chevron-left" class="w-4 h-4"></i>
                                 </button>
                                 <input id="active-date-input" type="date" aria-label="Selected date"
-                                    class="bg-transparent text-xs font-bold text-slate-100 focus:outline-none flex-1 min-w-0 text-center" />
+                                    class="bg-transparent text-xs font-bold text-slate-100 focus:outline-none w-auto flex-none px-1 min-w-0 text-center" />
                                 <button id="next-day-btn" type="button" class="p-1.5 text-slate-400 hover:text-white transition shrink-0" title="Next day">
                                     <i data-lucide="chevron-right" class="w-4 h-4"></i>
                                 </button>
@@ -3164,7 +3181,10 @@
                         : '';
 
                     return `
-                        <li class="group flex items-center justify-between gap-2.5 p-3 rounded-2xl border transition ${task.completed ? 'bg-emerald-950/20 border-emerald-500/30' : 'bg-slate-900/75 border-slate-800 hover:border-slate-700'}">
+                        <li draggable="true" data-task-id="${escapeHtml(task.id)}" class="task-item group flex items-center justify-between gap-2.5 p-3 rounded-2xl border transition ${task.completed ? 'bg-emerald-950/20 border-emerald-500/30' : 'bg-slate-900/75 border-slate-800 hover:border-slate-700'}">
+                            <span class="task-drag-handle text-slate-500 hover:text-slate-300 shrink-0 -ml-1 px-0.5 py-1 flex items-center" title="Drag to reorder">
+                                <i data-lucide="grip-vertical" class="w-4 h-4"></i>
+                            </span>
                             <button type="button" data-toggle-task="${escapeHtml(task.id)}" class="flex items-center gap-3 min-w-0 flex-1 text-left">
                                 <span class="w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ${task.completed ? 'bg-emerald-500 border-emerald-400 text-slate-950' : 'border-slate-600 bg-slate-950/80 text-transparent group-hover:border-indigo-400'}">
                                     <i data-lucide="check" class="w-3.5 h-3.5 stroke-[3]"></i>
@@ -3188,6 +3208,22 @@
                         </li>
                     `;
                 }).join('');
+            }
+
+            function reorderTasksForDate(dateKey, fromId, toId) {
+                if (!fromId || !toId || fromId === toId) return;
+                const list = state.tasksByDate[dateKey];
+                if (!Array.isArray(list)) return;
+                const fromIdx = list.findIndex((t) => t && t.id === fromId);
+                const toIdx = list.findIndex((t) => t && t.id === toId);
+                if (fromIdx === -1 || toIdx === -1) return;
+                const [moved] = list.splice(fromIdx, 1);
+                list.splice(toIdx, 0, moved);
+                list.forEach((t, i) => { if (t) { t.sortOrder = i; t.updatedAt = new Date().toISOString(); } });
+                saveState();
+                playSfx('click');
+                renderDailyTasks();
+                refreshIcons();
             }
 
             function renderBonusTasks() {
@@ -3669,6 +3705,10 @@
                     tasksCol?.classList.add('hidden');
                     rewardsCol?.classList.remove('hidden');
                 }
+                try {
+                    sessionStorage.setItem('mygoals_active_view_v1', activeView);
+                    sessionStorage.setItem('mygoals_active_mobile_tab_v1', activeMobileTab);
+                } catch (e) {}
             }
 
             /* ----------------------------------------------------------------
@@ -4187,8 +4227,14 @@
                 if (!state || !state.profile || (!Object.keys(state.tasksByDate || {}).length && state.profile.name === 'You')) {
                     state = loadState(usernameLower, acct.displayName || acct.displayUsername || 'You');
                 }
-                activeView = 'dashboard';
-                activeMobileTab = 'today';
+                let savedView = 'dashboard';
+                let savedMobileTab = 'today';
+                try {
+                    savedView = sessionStorage.getItem('mygoals_active_view_v1') || 'dashboard';
+                    savedMobileTab = sessionStorage.getItem('mygoals_active_mobile_tab_v1') || 'today';
+                } catch (e) {}
+                activeView = ['dashboard', 'history', 'profile'].includes(savedView) ? savedView : 'dashboard';
+                activeMobileTab = ['today', 'rollups', 'rewards', 'history'].includes(savedMobileTab) ? savedMobileTab : 'today';
                 activeDate = toIsoDate(new Date());
 
                 if (document.activeElement && typeof document.activeElement.blur === 'function') {
@@ -4212,6 +4258,8 @@
                 try {
                     localStorage.removeItem(SESSION_KEY);
                     sessionStorage.removeItem(SESSION_KEY);
+                    sessionStorage.removeItem('mygoals_active_view_v1');
+                    sessionStorage.removeItem('mygoals_active_mobile_tab_v1');
                 } catch (e) {}
                 document.body.classList.remove('iphone-preview');
                 $('app-shell')?.classList.add('hidden');
@@ -4687,6 +4735,53 @@
                         renderAll();
                     }
                 });
+
+                // Drag-and-Drop Reordering for Daily Tasks
+                let draggedTaskId = null;
+                const dailyListEl = $('daily-tasks-list');
+                if (dailyListEl) {
+                    dailyListEl.addEventListener('dragstart', (e) => {
+                        const li = e.target.closest('li[data-task-id]');
+                        if (!li) return;
+                        draggedTaskId = li.dataset.taskId;
+                        li.classList.add('dragging');
+                        if (e.dataTransfer) {
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('text/plain', draggedTaskId);
+                        }
+                    });
+                    dailyListEl.addEventListener('dragend', () => {
+                        draggedTaskId = null;
+                        dailyListEl.querySelectorAll('.task-item').forEach((el) => {
+                            el.classList.remove('dragging', 'drag-over');
+                        });
+                    });
+                    dailyListEl.addEventListener('dragover', (e) => {
+                        if (!draggedTaskId) return;
+                        e.preventDefault();
+                        const li = e.target.closest('li[data-task-id]');
+                        dailyListEl.querySelectorAll('.task-item').forEach((el) => el.classList.remove('drag-over'));
+                        if (li && li.dataset.taskId !== draggedTaskId) {
+                            li.classList.add('drag-over');
+                        }
+                    });
+                    dailyListEl.addEventListener('dragleave', (e) => {
+                        const li = e.target.closest('li[data-task-id]');
+                        if (li) li.classList.remove('drag-over');
+                    });
+                    dailyListEl.addEventListener('drop', (e) => {
+                        if (!draggedTaskId) return;
+                        e.preventDefault();
+                        const li = e.target.closest('li[data-task-id]');
+                        if (li && li.dataset.taskId && li.dataset.taskId !== draggedTaskId) {
+                            reorderTasksForDate(activeDate, draggedTaskId, li.dataset.taskId);
+                        }
+                        draggedTaskId = null;
+                        dailyListEl.querySelectorAll('.task-item').forEach((el) => {
+                            el.classList.remove('dragging', 'drag-over');
+                        });
+                    });
+                }
 
                 // Weekly Bonus Form & List Delegation
                 on('add-bonus-btn', 'click', handleAddBonusTask);
@@ -5194,10 +5289,20 @@
                             state.dailyReminder = settingsRow.daily_reminder || state.dailyReminder;
                             state.targets = settingsRow.targets || state.targets;
                             state.rewards = settingsRow.rewards || state.rewards;
+                            const extra = settingsRow.extra_state;
+                            if (extra && typeof extra === 'object') {
+                                if (extra.bonusByWeek && typeof extra.bonusByWeek === 'object') state.bonusByWeek = extra.bonusByWeek;
+                                if (Array.isArray(extra.recurringRules)) state.recurringRules = extra.recurringRules;
+                                if (extra.claimedKeys && typeof extra.claimedKeys === 'object') state.claimedKeys = extra.claimedKeys;
+                                if (extra.rewardSnapshots && typeof extra.rewardSnapshots === 'object') state.rewardSnapshots = extra.rewardSnapshots;
+                                if (extra.weekStartsOn === 0 || extra.weekStartsOn === 1) state.weekStartsOn = extra.weekStartsOn;
+                            }
                         }
                         if (Array.isArray(taskRows)) {
                             const nextMap = {};
-                            for (const r of taskRows) {
+                            const sortedRows = [...taskRows].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+                            for (const r of sortedRows) {
+                                if (r.is_bonus) continue;
                                 if (!nextMap[r.date_key]) nextMap[r.date_key] = [];
                                 nextMap[r.date_key].push({
                                     id: r.id,
@@ -5209,7 +5314,8 @@
                                     reminderSent: false,
                                     repeat: r.repeat_config || null,
                                     repeatDays: [],
-                                    ruleId: null
+                                    ruleId: null,
+                                    sortOrder: r.sort_order ?? 0
                                 });
                             }
                             state.tasksByDate = nextMap;
@@ -5358,7 +5464,7 @@
                 const [profileRes, settingsRes, tasksRes, trophiesRes] = await Promise.all([
                     sb.from('profiles').select('*').eq('id', userId).maybeSingle(),
                     sb.from('user_settings').select('*').eq('user_id', userId).maybeSingle(),
-                    sb.from('tasks').select('*').eq('user_id', userId).is('deleted_at', null),
+                    sb.from('tasks').select('*').eq('user_id', userId).is('deleted_at', null).order('sort_order', { ascending: true }),
                     sb.from('trophies_and_history').select('*').eq('user_id', userId)
                 ]);
                 if (profileRes.error) console.error('Profile hydrate error:', profileRes.error);
@@ -5422,6 +5528,13 @@
                     daily_reminder: st.dailyReminder || {},
                     targets: st.targets || {},
                     rewards: st.rewards || {},
+                    extra_state: {
+                        bonusByWeek: st.bonusByWeek || {},
+                        recurringRules: st.recurringRules || [],
+                        claimedKeys: st.claimedKeys || { weekly: {}, monthly: {}, quarterly: {} },
+                        rewardSnapshots: st.rewardSnapshots || { weekly: {}, monthly: {}, quarterly: {} },
+                        weekStartsOn: st.weekStartsOn === 0 ? 0 : 1
+                    },
                     updated_at: nowIso
                 })
             ]);
@@ -5431,8 +5544,8 @@
 
             const taskRows = [];
             for (const [dateKey, list] of Object.entries(st.tasksByDate || {})) {
-                for (const t of list || []) {
-                    if (!t?.id) continue;
+                (list || []).forEach((t, idx) => {
+                    if (!t?.id) return;
                     taskRows.push({
                         id: t.id,
                         user_id: userId,
@@ -5440,13 +5553,14 @@
                         title: t.title || '',
                         completed: Boolean(t.completed),
                         is_bonus: false,
+                        sort_order: typeof t.sortOrder === 'number' ? t.sortOrder : idx,
                         time: t.time || '',
                         reminder_minutes: t.reminderMins ?? null,
                         repeat_config: t.repeat || null,
                         updated_at: t.updatedAt || nowIso,
                         deleted_at: null
                     });
-                }
+                });
             }
             if (taskRows.length) {
                 const { error } = await sb.from('tasks').upsert(taskRows, { onConflict: 'user_id,id' });

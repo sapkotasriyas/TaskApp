@@ -1,5 +1,18 @@
 <!DOCTYPE html>
 <html lang="en" class="dark">
+<script>
+    (function () {
+        try {
+            var pref = localStorage.getItem('mygoals_theme_pref_v1') || 'auto';
+            var isLight = pref === 'light' || (pref === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+            var el = document.documentElement;
+            el.classList.toggle('light', isLight);
+            el.classList.toggle('dark', !isLight);
+            el.style.colorScheme = isLight ? 'light' : 'dark';
+            el.style.backgroundColor = isLight ? '#f4f6fb' : '#060b19';
+        } catch (e) {}
+    })();
+</script>
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -5115,6 +5128,19 @@
 
                 // Window resize responsiveness
                 window.addEventListener('resize', applyResponsiveVisibility);
+                const syncThemeOnResume = () => {
+                    try {
+                        const savedTheme = localStorage.getItem(THEME_PREF_KEY);
+                        if (['auto', 'light', 'dark'].includes(savedTheme)) {
+                            themePref = savedTheme;
+                        }
+                    } catch (e) {}
+                    applyTheme();
+                };
+                document.addEventListener('visibilitychange', () => {
+                    if (document.visibilityState === 'visible') syncThemeOnResume();
+                });
+                window.addEventListener('pageshow', syncThemeOnResume);
             }
 
             /* ----------------------------------------------------------------
@@ -5360,7 +5386,7 @@
                 }),
                 sb.from('user_settings').upsert({
                     user_id: userId,
-                    theme: document.documentElement.classList.contains('light') ? 'light' : 'dark',
+                    theme: (localStorage.getItem('mygoals_theme_pref_v1') || (document.documentElement.classList.contains('light') ? 'light' : 'dark')),
                     default_task_time: st.defaultTaskTime || '09:00',
                     morning_reminder: st.morningReminder || {},
                     daily_reminder: st.dailyReminder || {},

@@ -53,7 +53,17 @@
             -webkit-backdrop-filter: blur(16px);
         }
 
-        /* Custom Date / Time Inputs */
+        /* Custom Date / Time Inputs (Fix iOS Safari overflow) */
+        input[type="date"],
+        input[type="time"] {
+            -webkit-appearance: none;
+            appearance: none;
+            display: block;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
+        }
         input[type="date"]::-webkit-calendar-picker-indicator,
         input[type="time"]::-webkit-calendar-picker-indicator {
             filter: invert(0.82);
@@ -634,7 +644,7 @@
             <header class="space-y-2.5">
                 <div class="header-main-row flex flex-wrap items-center justify-between gap-3">
                     <!-- Left: Trophy + Single User Profile Pill (+ Compact Mobile Actions) -->
-                    <div class="header-players-bar flex items-center justify-between sm:justify-start gap-2.5">
+                    <div class="header-players-bar flex items-center justify-between sm:justify-start gap-2.5 w-full sm:w-auto">
                         <div class="flex items-center gap-2.5 min-w-0">
                             <button id="open-profile-btn" type="button" title="Open your Profile Page"
                                 class="relative w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-indigo-500/30 shrink-0 overflow-hidden ring-2 ring-transparent hover:ring-indigo-400/80 transition cursor-pointer">
@@ -652,7 +662,7 @@
                         </div>
 
                         <!-- Compact Actions on Mobile & iPhone Preview -->
-                        <div id="mobile-header-actions" class="flex items-center gap-1.5 sm:hidden shrink-0">
+                        <div id="mobile-header-actions" class="flex items-center gap-1.5 sm:hidden shrink-0 ml-auto">
                             <button type="button" data-trigger-profile title="Profile Page"
                                 class="w-8 h-8 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-indigo-300 border border-indigo-500/30 flex items-center justify-center transition">
                                 <i data-lucide="user-circle-2" class="w-3.5 h-3.5"></i>

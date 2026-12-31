@@ -5266,14 +5266,16 @@
                 applyCloudState: ({ userId, username, profileRow, settingsRow, taskRows, trophyRows }) => {
                     suppressCloudSync = true;
                     try {
-                        const rawHandle = username || profileRow?.username || '';
-                        const cleanUser = (rawHandle || userId || 'user').toLowerCase();
+                        const rawHandle = (username || profileRow?.username || '').trim();
+                        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawHandle);
+                        const cleanHandle = isUuid ? '' : rawHandle;
+                        const cleanUser = (cleanHandle || userId || 'user').toLowerCase();
                         activeUsername = cleanUser;
                         state.profile = {
                             ...state.profile,
-                            username: rawHandle || state.profile.username || (cleanUser !== userId?.toLowerCase() ? cleanUser : ''),
+                            username: cleanHandle || state.profile.username || '',
                             avatar: profileRow?.avatar_url ?? state.profile.avatar,
-                            name: profileRow?.display_name || state.profile.name || cleanUser,
+                            name: profileRow?.display_name || state.profile.name || cleanHandle || 'You',
                             bio: profileRow?.bio ?? state.profile.bio,
                             motto: profileRow?.motto ?? state.profile.motto,
                             location: profileRow?.location ?? state.profile.location,
@@ -5497,9 +5499,11 @@
                     await pushLocalStateToCloud(userId);
                     return;
                 }
+                const { data: { session } } = await sb.auth.getSession();
+                const metaUsername = session?.user?.user_metadata?.username || '';
                 window.MyGoalsBridge?.applyCloudState?.({
                     userId,
-                    username: profileRes.data?.username,
+                    username: profileRes.data?.username || metaUsername,
                     profileRow: profileRes.data,
                     settingsRow: settingsRes.data,
                     taskRows: tasksRes.data || [],

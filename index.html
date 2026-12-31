@@ -2078,6 +2078,7 @@
             function createDefaultState(displayName = 'You') {
                 return {
                     profile: {
+                        username: '',
                         name: displayName || 'You',
                         avatar: '',
                         bio: '',
@@ -2201,6 +2202,7 @@
 
                 return {
                     profile: {
+                        username: typeof parsed.profile?.username === 'string' ? parsed.profile.username : '',
                         name: legacyName,
                         avatar: sanitizeImageUrl(legacyAvatar),
                         bio: typeof parsed.profile?.bio === 'string' ? parsed.profile.bio : '',
@@ -3012,7 +3014,8 @@
                 const p = state.profile || {};
 
                 if ($('profile-hero-name')) $('profile-hero-name').textContent = p.name || 'You';
-                if ($('profile-hero-handle')) $('profile-hero-handle').textContent = acct ? `@${acct.displayUsername || activeUsername}` : '@user';
+                const handle = acct?.displayUsername || state.profile?.username || activeUsername || '';
+                if ($('profile-hero-handle')) $('profile-hero-handle').textContent = handle ? `@${handle}` : '@user';
                 if ($('profile-hero-bio')) {
                     $('profile-hero-bio').textContent = p.bio
                         ? p.bio
@@ -5263,10 +5266,12 @@
                 applyCloudState: ({ userId, username, profileRow, settingsRow, taskRows, trophyRows }) => {
                     suppressCloudSync = true;
                     try {
-                        const cleanUser = (username || profileRow?.username || userId || 'user').toLowerCase();
+                        const rawHandle = username || profileRow?.username || '';
+                        const cleanUser = (rawHandle || userId || 'user').toLowerCase();
                         activeUsername = cleanUser;
                         state.profile = {
                             ...state.profile,
+                            username: rawHandle || state.profile.username || (cleanUser !== userId?.toLowerCase() ? cleanUser : ''),
                             avatar: profileRow?.avatar_url ?? state.profile.avatar,
                             name: profileRow?.display_name || state.profile.name || cleanUser,
                             bio: profileRow?.bio ?? state.profile.bio,
@@ -5450,6 +5455,20 @@
             if (error) throw error;
             await hydrateFromCloud(data.user.id);
             subscribeRealtime(data.user.id);
+            try {
+                const st = window.MyGoalsBridge?.getState?.();
+                const uname = st?.profile?.username || data.user?.user_metadata?.username || '';
+                if (uname) {
+                    const accounts = JSON.parse(localStorage.getItem('mygoals_accounts_v1') || '{}');
+                    const key = String(uname).toLowerCase();
+                    accounts[key] = Object.assign(accounts[key] || {}, {
+                        displayUsername: uname,
+                        displayName: st?.profile?.name || uname,
+                        createdAt: accounts[key]?.createdAt || new Date().toISOString()
+                    });
+                    localStorage.setItem('mygoals_accounts_v1', JSON.stringify(accounts));
+                }
+            } catch (e) {}
         }
 
         async function cloudSignOut() {

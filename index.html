@@ -10,6 +10,8 @@
             el.classList.toggle('dark', !isLight);
             el.style.colorScheme = isLight ? 'light' : 'dark';
             el.style.backgroundColor = isLight ? '#f4f6fb' : '#060b19';
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', isLight ? '#f4f6fb' : '#060b19');
         } catch (e) {}
     })();
 </script>
@@ -5209,7 +5211,14 @@
                             favReward: profileRow?.favorite_treat ?? state.profile.favReward
                         };
                         if (settingsRow) {
-                            if (['auto', 'light', 'dark'].includes(settingsRow.theme)) themePref = settingsRow.theme;
+                            let localPref = '';
+                            try { localPref = localStorage.getItem(THEME_PREF_KEY) || ''; } catch (e) {}
+                            if (localPref === 'light' || localPref === 'dark') {
+                                themePref = localPref;
+                            } else if (['auto', 'light', 'dark'].includes(settingsRow.theme)) {
+                                themePref = settingsRow.theme;
+                                try { localStorage.setItem(THEME_PREF_KEY, themePref); } catch (e) {}
+                            }
                             state.defaultTaskTime = settingsRow.default_task_time || state.defaultTaskTime;
                             state.morningReminder = settingsRow.morning_reminder || state.morningReminder;
                             state.dailyReminder = settingsRow.daily_reminder || state.dailyReminder;

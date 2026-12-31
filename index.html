@@ -1,4 +1,76 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="MyGoals" />
+    <meta name="theme-color" content="#060b19" />
+    <title>MyGoals — Personal To-Do &amp; Rewards</title>
 
+    <!-- Supabase Stuff -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+
+    <!-- Fonts, Tailwind CSS, Lucide Icons, Tone.js -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        :root {
+            color-scheme: dark;
+        }
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            max-width: 100%;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #060b19;
+            background-image:
+                radial-gradient(circle at 12% 0%, rgba(99, 102, 241, 0.16), transparent 42%),
+                radial-gradient(circle at 88% 8%, rgba(16, 185, 129, 0.10), transparent 36%),
+                radial-gradient(circle at 50% 100%, rgba(245, 158, 11, 0.08), transparent 45%);
+            background-attachment: fixed;
+            color: #e2e8f0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Glassmorphism Cards */
+        .glass-card {
+            background: rgba(13, 20, 38, 0.84);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+        }
+
+        /* Prevent iOS Safari auto-zoom on focus */
+        @media (max-width: 639px) {
+            input[type="text"],
+            input[type="email"],
+            input[type="password"],
+            input[type="number"],
+            input[type="date"],
+            input[type="time"],
+            select,
+            textarea {
+                font-size: 16px !important;
+            }
+        }
+
+        /* Custom Date / Time Inputs (Fix iOS Safari overflow & collapsed empty time height) */
+        input[type="date"],
         input[type="time"] {
             -webkit-appearance: none;
             appearance: none;

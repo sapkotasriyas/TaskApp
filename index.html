@@ -61,24 +61,48 @@
             input[type="email"],
             input[type="password"],
             input[type="number"],
-            input[type="date"],
-            input[type="time"],
             select,
             textarea {
                 font-size: 16px !important;
             }
+            input[type="date"],
+            input[type="time"] {
+                font-size: 13px !important;
+            }
         }
 
-        /* Custom Date / Time Inputs (Fix iOS Safari overflow & collapsed empty time height) */
+        /* Custom Date / Time Inputs (Fix iOS Safari overflow & vertical alignment) */
         input[type="date"],
         input[type="time"] {
             -webkit-appearance: none;
             appearance: none;
-            display: block;
+            display: inline-flex;
+            align-items: center;
             max-width: 100%;
             min-width: 0;
-            min-height: 2.5rem;
+            min-height: 2.25rem;
+            line-height: 1.2;
             box-sizing: border-box;
+        }
+        #active-date-input {
+            font-size: 13px !important;
+            padding: 0.25rem 0.25rem !important;
+            min-height: 2rem !important;
+            text-align: center;
+        }
+        #new-task-date,
+        #new-task-time {
+            font-size: 13px !important;
+            padding: 0.5rem 0.65rem !important;
+            min-height: 2.35rem !important;
+        }
+        #notif-modal input[type="time"],
+        #notif-modal select {
+            font-size: 13px !important;
+            padding: 0.45rem 0.65rem !important;
+            min-height: 2.25rem !important;
+            width: 112px !important;
+            text-align: center;
         }
         input[type="date"]::-webkit-calendar-picker-indicator,
         input[type="time"]::-webkit-calendar-picker-indicator {
@@ -1631,8 +1655,8 @@
             <!-- Grouped iOS Setting Rows -->
             <div class="rounded-2xl bg-slate-900/80 border border-slate-800 divide-y divide-slate-800/90">
                 <!-- Morning Reminder -->
-                <div class="p-3.5 flex items-center justify-between gap-3">
-                    <label class="flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
+                <div class="p-3.5 grid grid-cols-[1fr_auto] items-center gap-3">
+                    <label class="flex items-center gap-2.5 cursor-pointer min-w-0">
                         <input id="morning-reminder-enabled" type="checkbox" class="w-4 h-4 rounded accent-indigo-500 shrink-0" />
                         <div class="min-w-0">
                             <p class="text-xs font-bold text-white">☀️ Morning Check-In</p>
@@ -1640,12 +1664,12 @@
                         </div>
                     </label>
                     <input id="morning-reminder-time" type="time" value="07:00"
-                        class="w-[106px] sm:w-auto bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:outline-none focus:border-indigo-500 shrink-0" />
+                        class="bg-slate-950 border border-slate-700 rounded-xl text-xs font-bold text-slate-100 focus:outline-none focus:border-indigo-500 shrink-0" />
                 </div>
 
                 <!-- Night Unchecked Tasks Reminder -->
-                <div class="p-3.5 flex items-center justify-between gap-3">
-                    <label class="flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
+                <div class="p-3.5 grid grid-cols-[1fr_auto] items-center gap-3">
+                    <label class="flex items-center gap-2.5 cursor-pointer min-w-0">
                         <input id="daily-reminder-enabled" type="checkbox" class="w-4 h-4 rounded accent-indigo-500 shrink-0" />
                         <div class="min-w-0">
                             <p class="text-xs font-bold text-white">🌙 Evening Wrap-Up</p>
@@ -1653,27 +1677,27 @@
                         </div>
                     </label>
                     <input id="daily-reminder-time" type="time" value="22:00"
-                        class="w-[106px] sm:w-auto bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:outline-none focus:border-indigo-500 shrink-0" />
+                        class="bg-slate-950 border border-slate-700 rounded-xl text-xs font-bold text-slate-100 focus:outline-none focus:border-indigo-500 shrink-0" />
                 </div>
 
                 <!-- Default Task Time -->
-                <div class="p-3.5 flex items-center justify-between gap-3">
-                    <div class="min-w-0 flex-1">
+                <div class="p-3.5 grid grid-cols-[1fr_auto] items-center gap-3">
+                    <div class="min-w-0">
                         <p class="text-xs font-bold text-white">⏰ Default Task Time</p>
                         <p class="text-[11px] text-slate-400 leading-snug">Quick-fill when scheduling</p>
                     </div>
                     <input id="default-task-time" type="time" value="09:00"
-                        class="w-[106px] sm:w-auto bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:outline-none focus:border-indigo-500 shrink-0" />
+                        class="bg-slate-950 border border-slate-700 rounded-xl text-xs font-bold text-slate-100 focus:outline-none focus:border-indigo-500 shrink-0" />
                 </div>
 
                 <!-- Week Starts On -->
-                <div class="p-3.5 flex items-center justify-between gap-3">
-                    <div class="min-w-0 flex-1">
+                <div class="p-3.5 grid grid-cols-[1fr_auto] items-center gap-3">
+                    <div class="min-w-0">
                         <p class="text-xs font-bold text-white">📅 Week Starts On</p>
                         <p class="text-[11px] text-slate-400 leading-snug">For weekly rewards &amp; bonuses</p>
                     </div>
                     <select id="week-starts-on"
-                        class="w-[106px] sm:w-auto bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:outline-none focus:border-indigo-500 shrink-0">
+                        class="bg-slate-950 border border-slate-700 rounded-xl text-xs font-bold text-slate-100 focus:outline-none focus:border-indigo-500 shrink-0">
                         <option value="1">Monday</option>
                         <option value="0">Sunday</option>
                     </select>

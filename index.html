@@ -1,76 +1,4 @@
-<!DOCTYPE html>
-<html lang="en" class="dark">
-<head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="MyGoals" />
-    <meta name="theme-color" content="#060b19" />
-    <title>MyGoals — Personal To-Do &amp; Rewards</title>
 
-    <!-- Supabase Stuff -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    
-
-    <!-- Fonts, Tailwind CSS, Lucide Icons, Tone.js -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
-
-    <style>
-        :root {
-            color-scheme: dark;
-        }
-        * {
-            box-sizing: border-box;
-            -webkit-tap-highlight-color: transparent;
-        }
-        html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            max-width: 100%;
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            background-color: #060b19;
-            background-image:
-                radial-gradient(circle at 12% 0%, rgba(99, 102, 241, 0.16), transparent 42%),
-                radial-gradient(circle at 88% 8%, rgba(16, 185, 129, 0.10), transparent 36%),
-                radial-gradient(circle at 50% 100%, rgba(245, 158, 11, 0.08), transparent 45%);
-            background-attachment: fixed;
-            color: #e2e8f0;
-            min-height: 100vh;
-            overflow-x: hidden;
-        }
-
-        /* Glassmorphism Cards */
-        .glass-card {
-            background: rgba(13, 20, 38, 0.84);
-            border: 1px solid rgba(148, 163, 184, 0.14);
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-        }
-
-        /* Prevent iOS Safari auto-zoom on focus */
-        @media (max-width: 639px) {
-            input[type="text"],
-            input[type="email"],
-            input[type="password"],
-            input[type="number"],
-            input[type="date"],
-            input[type="time"],
-            select,
-            textarea {
-                font-size: 16px !important;
-            }
-        }
-
-        /* Custom Date / Time Inputs (Fix iOS Safari overflow & collapsed empty time height) */
-        input[type="date"],
         input[type="time"] {
             -webkit-appearance: none;
             appearance: none;
@@ -223,6 +151,10 @@
         body.iphone-preview .date-nav-bar {
             width: 100% !important;
             justify-content: space-between !important;
+            overflow: hidden !important;
+        }
+        body.iphone-preview #active-date-input {
+            max-width: 170px !important;
         }
         body.iphone-preview .rollup-grid {
             grid-template-columns: repeat(1, minmax(0, 1fr)) !important;
@@ -266,6 +198,17 @@
             background: rgba(255, 255, 255, 0.88);
             border-color: rgba(15, 23, 42, 0.09);
             box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+        html.light input[type="date"],
+        html.light input[type="time"] {
+            background-color: transparent !important;
+            color: #0f172a !important;
+        }
+        html.light #notif-modal input[type="time"],
+        html.light #notif-modal select {
+            background-color: #ffffff !important;
+            color: #0f172a !important;
+            border-color: rgba(15, 23, 42, 0.14) !important;
         }
         html.light input[type="date"]::-webkit-calendar-picker-indicator,
         html.light input[type="time"]::-webkit-calendar-picker-indicator {
@@ -735,19 +678,19 @@
                             <button type="button" data-filter="active" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300 hover:text-white text-center transition">Active</button>
                             <button type="button" data-filter="done" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300 hover:text-white text-center transition">Done</button>
                         </div>
-                        <div class="date-nav-bar flex items-center justify-between sm:justify-start gap-1 bg-slate-900/90 px-2.5 py-1.5 rounded-2xl border border-slate-800 w-full sm:w-auto">
-                            <div class="flex items-center gap-1 min-w-0 flex-1">
+                        <div class="date-nav-bar flex items-center justify-between sm:justify-start gap-1.5 bg-slate-900/90 px-2.5 py-1.5 rounded-2xl border border-slate-800 w-full sm:w-auto overflow-hidden">
+                            <div class="flex items-center gap-1 min-w-0 flex-1 overflow-hidden">
                                 <button id="prev-day-btn" type="button" class="p-1.5 text-slate-400 hover:text-white transition shrink-0" title="Previous day">
                                     <i data-lucide="chevron-left" class="w-4 h-4"></i>
                                 </button>
                                 <input id="active-date-input" type="date" aria-label="Selected date"
-                                    class="bg-transparent text-xs font-bold text-slate-100 focus:outline-none w-full min-w-[130px] text-center" />
+                                    class="bg-transparent text-xs font-bold text-slate-100 focus:outline-none flex-1 min-w-0 text-center" />
                                 <button id="next-day-btn" type="button" class="p-1.5 text-slate-400 hover:text-white transition shrink-0" title="Next day">
                                     <i data-lucide="chevron-right" class="w-4 h-4"></i>
                                 </button>
                             </div>
                             <button id="today-btn" type="button"
-                                class="ml-1.5 px-3 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 text-xs font-bold transition shrink-0">
+                                class="relative z-10 px-3 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 text-xs font-bold transition shrink-0">
                                 Today
                             </button>
                         </div>

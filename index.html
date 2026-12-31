@@ -686,7 +686,7 @@
             </div>
 
             <p class="text-center text-[11px] text-slate-500">
-                Each account keeps its own private profile, tasks &amp; rewards locally on this device.
+                Organize your life one task at a time, and also reward yourself while you're at it!
             </p>
         </div>
     </div>
@@ -1675,10 +1675,16 @@
                     <p class="text-xs font-bold text-white">Push Notifications</p>
                     <p id="notif-permission-status" class="text-[11px] text-slate-400 mt-0.5">Allow alerts on this device</p>
                 </div>
-                <button id="request-notif-perm-btn" type="button"
-                    class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition shrink-0">
-                    Enable
-                </button>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button id="test-notif-btn" type="button"
+                        class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-xs font-bold transition">
+                        Test
+                    </button>
+                    <button id="request-notif-perm-btn" type="button"
+                        class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition">
+                        Enable
+                    </button>
+                </div>
             </div>
 
             <!-- Grouped iOS Setting Rows -->
@@ -4147,33 +4153,56 @@
                 return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
             }
 
+            function isAppleMobileWebKit() {
+                const ua = navigator.userAgent || '';
+                return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            }
+
             async function sendPhoneNotification(title, body, meta = {}) {
-                if (!('Notification' in window) || Notification.permission !== 'granted') return;
+                if (!('Notification' in window)) {
+                    return { ok: false, reason: 'Notifications API not available in this context.' };
+                }
+                if (Notification.permission !== 'granted') {
+                    return { ok: false, reason: `Permission is ${Notification.permission}.` };
+                }
                 const tag = meta.tag || `mygoals-${meta.taskId || 'alert'}`;
-                const options = {
-                    body,
-                    tag,
-                    renotify: false,
-                    requireInteraction: true,
-                    data: meta,
-                    actions: [
-                        { action: 'snooze-10', title: 'Snooze 10m' },
-                        { action: 'complete', title: 'Mark Completed' },
-                        { action: 'later-1h', title: 'Remind in 1h' }
-                    ]
-                };
+                const isIosPwa = isAppleMobileWebKit();
+                const options = isIosPwa
+                    ? { body, tag, data: meta }
+                    : {
+                        body,
+                        tag,
+                        renotify: false,
+                        requireInteraction: true,
+                        data: meta,
+                        actions: [
+                            { action: 'snooze-10', title: 'Snooze 10m' },
+                            { action: 'complete', title: 'Mark Completed' },
+                            { action: 'later-1h', title: 'Remind in 1h' }
+                        ]
+                    };
 
                 try {
                     const reg = swRegistrationRef || (navigator.serviceWorker ? await navigator.serviceWorker.ready : null);
                     if (reg && typeof reg.showNotification === 'function') {
                         await reg.showNotification(title, options);
-                        return;
+                        return { ok: true, via: 'sw' };
                     }
-                } catch (e) { /* fallback below */ }
+                } catch (e) {
+                    if (isIosPwa) {
+                        return { ok: false, reason: e?.message || 'Service Worker rejected notification.' };
+                    }
+                }
 
-                try {
-                    new Notification(title, { body, tag, renotify: false });
-                } catch (e) { /* safe fallback */ }
+                if (!isIosPwa) {
+                    try {
+                        new Notification(title, { body, tag, renotify: false });
+                        return { ok: true, via: 'window' };
+                    } catch (e) {
+                        return { ok: false, reason: e?.message || 'Notification blocked.' };
+                    }
+                }
+                return { ok: false, reason: 'No active Service Worker registration on iOS.' };
             }
 
             function checkReminders() {
@@ -5210,6 +5239,32 @@
                         showToast('Could not request notification permission', 'gold');
                     }
                 });
+                on('test-notif-btn', 'click', async () => {
+                    playSfx('reminder-beep');
+                    if (!('Notification' in window)) {
+                        showToast('Open from Home Screen on iPhone for alerts', 'gold');
+                        return;
+                    }
+                    if (Notification.permission !== 'granted') {
+                        const res = await Notification.requestPermission();
+                        updateNotifStatusLabel();
+                        if (res !== 'granted') {
+                            showToast('Permission not granted yet', 'gold');
+                            return;
+                        }
+                    }
+                    const out = await sendPhoneNotification(
+                        'MyGoals Test Alert',
+                        'If you see this, notifications are working on this device.',
+                        { tag: `mygoals-test-${Date.now()}` }
+                    );
+                    if (out && out.ok) {
+                        showToast(`Test alert sent (${out.via})`, 'success');
+                    } else {
+                        showToast(out?.reason || 'Alert failed', 'gold');
+                    }
+                });
+
                 on('notif-save-btn', 'click', () => {
                     state.morningReminder = {
                         enabled: Boolean($('morning-reminder-enabled')?.checked),

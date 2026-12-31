@@ -686,7 +686,7 @@
             </div>
 
             <p class="text-center text-[11px] text-slate-500">
-                Organize your life one task at a time, and also reward yourself while you're at it!
+                Each account keeps its own private profile, tasks &amp; rewards locally on this device.
             </p>
         </div>
     </div>
@@ -4205,6 +4205,12 @@
                 return { ok: false, reason: 'No active Service Worker registration on iOS.' };
             }
 
+            function playReminderCue() {
+                if (!isAppleMobileWebKit()) {
+                    playSfx('reminder-beep');
+                }
+            }
+
             function checkReminders() {
                 if (!activeUsername) return;
                 const now = new Date();
@@ -4240,7 +4246,7 @@
                         }).finally(() => {
                             setTimeout(() => inFlightReminders.delete(reminderKey), 65000);
                         });
-                        playSfx('reminder-beep');
+                        playReminderCue();
                         triggerDynamicIsland('Reminder', formatTime12h(t.time), true);
                     }
                 }
@@ -4260,7 +4266,7 @@
                             changed = true;
                             showToast(msg, 'gold');
                             sendPhoneNotification('MyGoals Morning Check-In', msg, { tag: `mygoals-morning-${todayKey}` });
-                            playSfx('reminder-beep');
+                            playReminderCue();
                             triggerDynamicIsland('Morning', `${count} left`, true);
                         }
                     }
@@ -4280,7 +4286,7 @@
                                 changed = true;
                                 showToast(msg, 'gold');
                                 sendPhoneNotification('MyGoals Evening Wrap-Up', msg, { tag: `mygoals-evening-${todayKey}` });
-                                playSfx('reminder-beep');
+                                playReminderCue();
                                 triggerDynamicIsland('Wrap-Up', `${remaining} left`, true);
                             }
                         }
@@ -5240,7 +5246,7 @@
                     }
                 });
                 on('test-notif-btn', 'click', async () => {
-                    playSfx('reminder-beep');
+                    playReminderCue();
                     if (!('Notification' in window)) {
                         showToast('Open from Home Screen on iPhone for alerts', 'gold');
                         return;

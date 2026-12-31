@@ -1,91 +1,4 @@
-<!DOCTYPE html>
-<html lang="en" class="dark">
-<head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="MyGoals" />
-    <meta name="theme-color" content="#060b19" />
-    <title>MyGoals — Personal To-Do &amp; Rewards</title>
 
-    <!-- Supabase Stuff -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    
-
-    <!-- Fonts, Tailwind CSS, Lucide Icons, Tone.js -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
-
-    <style>
-        :root {
-            color-scheme: dark;
-        }
-        * {
-            box-sizing: border-box;
-            -webkit-tap-highlight-color: transparent;
-        }
-        html, body {
-            margin: 0;
-            padding: 0;
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            background-color: #060b19;
-            background-image:
-                radial-gradient(circle at 12% 0%, rgba(99, 102, 241, 0.16), transparent 42%),
-                radial-gradient(circle at 88% 8%, rgba(16, 185, 129, 0.10), transparent 36%),
-                radial-gradient(circle at 50% 100%, rgba(245, 158, 11, 0.08), transparent 45%);
-            background-attachment: fixed;
-            color: #e2e8f0;
-            min-height: 100vh;
-            overflow-x: hidden;
-        }
-
-        /* Glassmorphism Cards */
-        .glass-card {
-            background: rgba(13, 20, 38, 0.84);
-            border: 1px solid rgba(148, 163, 184, 0.14);
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-        }
-
-        /* Prevent iOS Safari auto-zoom on focus */
-        @media (max-width: 639px) {
-            input[type="text"],
-            input[type="email"],
-            input[type="password"],
-            input[type="number"],
-            input[type="date"],
-            input[type="time"],
-            select,
-            textarea {
-                font-size: 16px !important;
-            }
-        }
-
-        /* Custom Date / Time Inputs (Fix iOS Safari overflow) */
-        input[type="date"],
-        input[type="time"] {
-            -webkit-appearance: none;
-            appearance: none;
-            display: block;
-            max-width: 100%;
-            min-width: 0;
-            box-sizing: border-box;
-        }
-        input[type="date"]::-webkit-calendar-picker-indicator,
-        input[type="time"]::-webkit-calendar-picker-indicator {
-            filter: invert(0.82);
-            cursor: pointer;
-            opacity: 0.75;
-        }
-
-        /* Custom subtle scrollbar */
-        ::-webkit-scrollbar {
             width: 6px;
             height: 6px;
         }
@@ -709,9 +622,24 @@
                         </button>
                     </div>
 
+                    <!-- Letter-Style Daily Quote Banner (Above filters on iPhone/mobile, below header row on desktop) -->
+                    <section id="quote-banner" class="order-2 sm:order-4 w-full glass-card rounded-2xl px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 border-slate-700/60">
+                        <div class="flex items-start gap-2.5 min-w-0">
+                            <span class="text-base sm:text-lg shrink-0 mt-0.5">✨</span>
+                            <div class="min-w-0 space-y-0.5">
+                                <p id="quote-greeting" class="text-base sm:text-lg font-extrabold text-white tracking-tight leading-snug">Hi You,</p>
+                                <p id="quote-text" class="text-xs sm:text-sm text-slate-300 leading-relaxed">Less overthinking, more checking boxes—you've got this.</p>
+                            </div>
+                        </div>
+                        <button id="shuffle-quote-btn" type="button" title="New quote"
+                            class="p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition shrink-0">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </section>
+
                     <!-- Right: Filter Pills + Date Navigator -->
                     <!-- Right: Status Filter Pills + Date Navigator (Full-width stacked rows on mobile/iPhone) -->
-                    <div class="header-filters-wrap flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                    <div class="header-filters-wrap order-3 sm:order-3 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
                         <div id="filter-pills" class="grid grid-cols-3 sm:flex items-center gap-1 bg-slate-900/90 p-1 rounded-2xl border border-slate-800 w-full sm:w-auto">
                             <button type="button" data-filter="all" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white text-center transition">All</button>
                             <button type="button" data-filter="active" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300 hover:text-white text-center transition">Active</button>
@@ -766,20 +694,6 @@
                 </div>
             </header>
 
-            <!-- Letter-Style Daily Quote Banner -->
-            <section id="quote-banner" class="glass-card rounded-2xl px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 border-slate-700/60">
-                <div class="flex items-start gap-2.5 min-w-0">
-                    <span class="text-base sm:text-lg shrink-0 mt-0.5">✨</span>
-                    <div class="min-w-0 space-y-0.5">
-                        <p id="quote-greeting" class="text-base sm:text-lg font-extrabold text-white tracking-tight leading-snug">Hi You,</p>
-                        <p id="quote-text" class="text-xs sm:text-sm text-slate-300 leading-relaxed">Less overthinking, more checking boxes—you've got this.</p>
-                    </div>
-                </div>
-                <button id="shuffle-quote-btn" type="button" title="New quote"
-                    class="p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition shrink-0">
-                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                </button>
-            </section>
 
             <!-- Dashboard View -->
             <main id="view-dashboard" class="space-y-4">
@@ -1730,7 +1644,61 @@
                 'progress over perfection—just tackle the next item on your list.',
                 'consistency looks really good on you.',
                 'turn today’s focus into this week’s celebration.',
-                'tackle the toughest task first, then enjoy the rest of your day.'
+                'tackle the toughest task first, then enjoy the rest of your day.',
+                'small steps in the right direction still get you there.',
+                'you don’t need more motivation, just five minutes to start.',
+                'done is better than waiting for the perfect mood.',
+                'every completed task is a vote for the person you’re becoming.',
+                'protect your focus today; distractions can wait.',
+                'momentum loves action—pick one easy win to get rolling.',
+                'show up even on the low-energy days; that’s what builds trust with yourself.',
+                'keep the promise you made to yourself this morning.',
+                'a calm mind and a clear list go a long way.',
+                'your future routine starts with what you choose right now.',
+                'big goals are just small tasks stacked patiently.',
+                'give your best energy to what matters most today.',
+                'you’re allowed to go slowly—just don’t stop.',
+                'treat today like a fresh page, not a rerun.',
+                'discipline is just remembering what you want most.',
+                'finish the things that free up your headspace.',
+                'let your habits do the heavy lifting.',
+                'today’s effort is tomorrow’s peace of mind.',
+                'focus on the next twenty minutes, not the whole mountain.',
+                'it’s easier to stay in motion than to restart from zero.',
+                'clear the clutter—in your space and on your list.',
+                'be proud of every box you check, no matter how tiny.',
+                'make it easy to win today.',
+                'less scrolling, more doing—you’ll feel better tonight.',
+                'your streak is proof that you follow through.',
+                'prioritize peace over busyness.',
+                'one good hour can change the tone of your whole day.',
+                'don’t wait until you feel ready; start and readiness follows.',
+                'consistency turns ordinary days into extraordinary results.',
+                'rest when you need to, then come back sharp.',
+                'take a deep breath, pick a task, and get it off your plate.',
+                'the hardest part is usually just opening the notebook.',
+                'you’ve handled tougher days than this—keep moving.',
+                'keep your standards high and your steps simple.',
+                'doing a little bit every day beats doing nothing while planning a lot.',
+                'earn your downtime guilt-free tonight.',
+                'every checkmark builds quiet confidence.',
+                'focus on what you can control right now.',
+                'great days are built one deliberate choice at a time.',
+                'stay patient with the process and stubborn about showing up.',
+                'cross one thing off before checking anything else.',
+                'tiny upgrades compound faster than anyone expects.',
+                'be kinder to yourself—and still hold yourself to your goals.',
+                'simplify the plan until you actually want to do it.',
+                'let today be a day you’re genuinely glad you didn’t skip.',
+                'your attention is your superpower—aim it on purpose.',
+                'knock out the quick wins to build unstoppable energy.',
+                'show yourself what happens when you stick with it for a full week.',
+                'reward the effort, not just the finish line.',
+                'quiet consistency beats loud intentions every time.',
+                'take it one task at a time—you’re doing better than you think.',
+                'finish strong so tonight feels light and accomplished.',
+                'you’re building momentum that future you will thank you for.',
+                'keep going—good things are stacking up behind the scenes.'
             ];
 
             const SAMPLE_TASKS = [
@@ -4057,8 +4025,15 @@
                 activeMobileTab = 'today';
                 activeDate = toIsoDate(new Date());
 
+                if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                    document.activeElement.blur();
+                }
+
                 $('auth-screen')?.classList.add('hidden');
                 $('app-shell')?.classList.remove('hidden');
+
+                window.scrollTo(0, 0);
+                if ($('app-scroll-area')) $('app-scroll-area').scrollTop = 0;
 
                 if ($('new-task-date')) $('new-task-date').value = activeDate;
                 syncNewRepeatUI();
@@ -4083,6 +4058,9 @@
             }
 
             async function handleLogin() {
+                if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                    document.activeElement.blur();
+                }
                 const rawUser = ($('login-username')?.value || '').trim();
                 const pw = $('login-password')?.value || '';
                 const keepLoggedIn = Boolean($('login-remember')?.checked);
@@ -4140,6 +4118,9 @@
             }
 
             async function handleSignup() {
+                if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                    document.activeElement.blur();
+                }
                 const displayName = ($('signup-name')?.value || '').trim();
                 const rawUser = ($('signup-username')?.value || '').trim();
                 const email = ($('signup-email')?.value || '').trim().toLowerCase();
@@ -5103,10 +5084,14 @@
                                 claimedAt: r.claimed_at
                             }));
                         }
+                        if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                            document.activeElement.blur();
+                        }
                         applyTheme();
                         saveState({ syncCloud: false });
                         $('auth-screen')?.classList.add('hidden');
                         $('app-shell')?.classList.remove('hidden');
+                        window.scrollTo(0, 0);
                         renderAll();
                     } finally {
                         suppressCloudSync = false;

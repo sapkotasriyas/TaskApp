@@ -3999,38 +3999,45 @@
                 refreshIcons();
             }
 
-            function enterAppForUser(usernameLower, keepLoggedIn = true) {
-                const accounts = loadAccounts();
-                const acct = accounts[usernameLower];
-                if (!acct) {
-                    showAuthScreen();
-                    return;
-                }
+           function enterAppForUser(usernameLower, keepLoggedIn = true) {
+    const accounts = loadAccounts();
+    const acct = accounts[usernameLower] || {
+        displayUsername: usernameLower,
+        displayName: state.profile?.name || usernameLower || 'You',
+        createdAt: new Date().toISOString()
+    };
+    if (!accounts[usernameLower]) {
+        accounts[usernameLower] = acct;
+        saveAccounts(accounts);
+    }
 
-                activeUsername = usernameLower;
-                try {
-                    if (keepLoggedIn) {
-                        localStorage.setItem(SESSION_KEY, usernameLower);
-                        sessionStorage.setItem(SESSION_KEY, usernameLower);
-                    } else {
-                        localStorage.removeItem(SESSION_KEY);
-                        sessionStorage.setItem(SESSION_KEY, usernameLower);
-                    }
-                } catch (e) {}
+    activeUsername = usernameLower;
+    try {
+        if (keepLoggedIn) {
+            localStorage.setItem(SESSION_KEY, usernameLower);
+            sessionStorage.setItem(SESSION_KEY, usernameLower);
+        } else {
+            localStorage.removeItem(SESSION_KEY);
+            sessionStorage.setItem(SESSION_KEY, usernameLower);
+        }
+    } catch (e) {}
 
-                state = loadState(usernameLower, acct.displayName || acct.displayUsername || 'You');
-                activeView = 'dashboard';
-                activeMobileTab = 'today';
-                activeDate = toIsoDate(new Date());
+    // Keep already-hydrated cloud state instead of overwriting it with empty local storage
+    if (!state || !state.profile || (!Object.keys(state.tasksByDate || {}).length && state.profile.name === 'You')) {
+        state = loadState(usernameLower, acct.displayName || acct.displayUsername || 'You');
+    }
+    activeView = 'dashboard';
+    activeMobileTab = 'today';
+    activeDate = toIsoDate(new Date());
 
-                $('auth-screen')?.classList.add('hidden');
-                $('app-shell')?.classList.remove('hidden');
+    $('auth-screen')?.classList.add('hidden');
+    $('app-shell')?.classList.remove('hidden');
 
-                if ($('new-task-date')) $('new-task-date').value = activeDate;
-                syncNewRepeatUI();
-                renderAll();
-                checkReminders();
-            }
+    if ($('new-task-date')) $('new-task-date').value = activeDate;
+    syncNewRepeatUI();
+    renderAll();
+    checkReminders();
+}
 
             function showAuthScreen(defaultMode = 'login') {
                 activeUsername = '';

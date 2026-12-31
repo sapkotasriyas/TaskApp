@@ -1340,12 +1340,11 @@
             <section id="view-profile" class="hidden space-y-4">
                 <div class="glass-card rounded-3xl p-5 sm:p-6 space-y-6">
                     <!-- Profile Page Header -->
-                    <div class="grid grid-cols-[auto_1fr_auto] items-center gap-2 pb-4 border-b border-slate-800/80">
+                    <div class="flex items-center justify-between gap-2 pb-4 border-b border-slate-800/80">
                         <button id="profile-back-btn" type="button"
                             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-xs font-bold text-slate-200 transition whitespace-nowrap">
                             <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Dashboard
                         </button>
-                        <h2 class="text-sm sm:text-lg font-extrabold text-white text-center truncate">Your Profile</h2>
                         <button id="logout-btn" type="button"
                             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-400 text-xs font-bold transition whitespace-nowrap">
                             <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Log Out
@@ -2342,9 +2341,15 @@
             /* ----------------------------------------------------------------
                Toast Notifications
                ---------------------------------------------------------------- */
+            let toastHideTimer = null;
+            let toastRemoveTimer = null;
             function showToast(message, variant = 'info') {
                 const container = $('toast-container');
                 if (!container) return;
+                clearTimeout(toastHideTimer);
+                clearTimeout(toastRemoveTimer);
+                container.innerHTML = '';
+
                 const el = document.createElement('div');
                 const isLight = getEffectiveTheme() === 'light';
                 const styles = {
@@ -2352,16 +2357,18 @@
                     success: isLight ? 'toast-light-success border' : 'bg-emerald-950/95 border border-emerald-500/50 text-emerald-100',
                     gold: isLight ? 'toast-light-gold border' : 'bg-amber-950/95 border border-amber-500/50 text-amber-100'
                 };
-                el.className = `pointer-events-auto w-fit max-w-full rounded-full px-4 py-1.5 text-[11px] font-bold tracking-tight text-center shadow-lg backdrop-blur-md transition-all duration-300 opacity-0 -translate-y-1 ${styles[variant] || styles.info}`;
+                el.className = `pointer-events-auto w-fit max-w-full rounded-full px-4 py-1.5 text-[11px] font-bold tracking-tight text-center shadow-lg backdrop-blur-md transition-all duration-200 opacity-0 -translate-y-1 ${styles[variant] || styles.info}`;
                 el.textContent = message;
                 container.appendChild(el);
                 requestAnimationFrame(() => {
                     el.classList.remove('opacity-0', 'translate-y-1');
                 });
-                setTimeout(() => {
+                toastHideTimer = setTimeout(() => {
                     el.classList.add('opacity-0', '-translate-y-1');
-                    setTimeout(() => el.remove(), 300);
-                }, 2800);
+                    toastRemoveTimer = setTimeout(() => {
+                        if (el.parentNode === container) el.remove();
+                    }, 220);
+                }, 2000);
             }
 
             /* ----------------------------------------------------------------

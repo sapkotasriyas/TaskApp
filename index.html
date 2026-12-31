@@ -17,7 +17,7 @@
 </script>
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="MyGoals" />
@@ -1456,7 +1456,7 @@
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <input id="profile-current-pw" type="password" placeholder="Current password"
                                 class="bg-slate-950/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
-                            <input id="profile-new-pw" type="password" placeholder="New password (min 4)"
+                            <input id="profile-new-pw" type="password" placeholder="New password (min 6)"
                                 class="bg-slate-950/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
                             <button id="profile-change-pw-btn" type="button"
                                 class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-100 transition">
@@ -1886,6 +1886,18 @@
                     .replace(/'/g, '&#39;');
             }
 
+            function sanitizeImageUrl(url) {
+                if (typeof url !== 'string' || !url) return '';
+                if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(url)) {
+                    return url;
+                }
+                try {
+                    const parsed = new URL(url, window.location.origin);
+                    if (parsed.protocol === 'https:') return parsed.href;
+                } catch (e) {}
+                return '';
+            }
+
             function toIsoDate(dateObj) {
                 const dt = dateObj instanceof Date && !isNaN(dateObj.getTime()) ? dateObj : new Date();
                 const y = dt.getFullYear();
@@ -2166,14 +2178,14 @@
                     if (typeof r === 'string') return { text: r || fallbackText, photo: '' };
                     return {
                         text: (r && typeof r.text === 'string' && r.text) ? r.text : fallbackText,
-                        photo: (r && typeof r.photo === 'string') ? r.photo : ''
+                        photo: (r && typeof r.photo === 'string') ? sanitizeImageUrl(r.photo) : ''
                     };
                 };
 
                 return {
                     profile: {
                         name: legacyName,
-                        avatar: legacyAvatar,
+                        avatar: sanitizeImageUrl(legacyAvatar),
                         bio: typeof parsed.profile?.bio === 'string' ? parsed.profile.bio : '',
                         motto: typeof parsed.profile?.motto === 'string' ? parsed.profile.motto : '',
                         location: typeof parsed.profile?.location === 'string' ? parsed.profile.location : '',
@@ -4221,54 +4233,24 @@
                 const key = rawUser.toLowerCase();
 
                 if (!key || !pw) {
-                    showAuthMessage('Please enter both your username and password.');
+                    showAuthMessage('Please enter both your email/username and password.');
                     return;
                 }
 
-                if (window.MyGoalsBridge?.cloudSignIn) {
-                    try {
-                        await window.MyGoalsBridge.cloudSignIn({ usernameOrEmail: key, password: pw, keepLoggedIn });
-                        const accounts = loadAccounts();
-                        if (!accounts[key]) {
-                            accounts[key] = {
-                                displayUsername: key,
-                                displayName: state.profile?.name || key,
-                                passwordHash: simpleHash(pw),
-                                createdAt: new Date().toISOString()
-                            };
-                            saveAccounts(accounts);
-                        }
-                        if ($('login-password')) $('login-password').value = '';
-                        playSfx('task-done');
-                        enterAppForUser(key, keepLoggedIn);
-                        showToast(`Welcome back, ${state.profile.name}!`, 'success');
-                        return;
-                    } catch (err) {
-                        const accounts = loadAccounts();
-                        const acct = accounts[key];
-                        if (acct && acct.passwordHash === simpleHash(pw)) {
-                            if ($('login-password')) $('login-password').value = '';
-                            playSfx('task-done');
-                            enterAppForUser(key, keepLoggedIn);
-                            showToast(`Signed in locally (cloud: ${err?.message || 'check credentials'})`, 'gold');
-                            return;
-                        }
-                        showAuthMessage(err?.message || 'Incorrect username or password.');
-                        return;
-                    }
-                }
-
-                const accounts = loadAccounts();
-                const acct = accounts[key];
-                if (!acct || acct.passwordHash !== simpleHash(pw)) {
-                    showAuthMessage('Incorrect username or password.');
+                if (!window.MyGoalsBridge?.cloudSignIn) {
+                    showAuthMessage('Authentication service is unavailable.');
                     return;
                 }
 
-                if ($('login-password')) $('login-password').value = '';
-                playSfx('task-done');
-                enterAppForUser(key, keepLoggedIn);
-                showToast(`Welcome back, ${state.profile.name}!`, 'success');
+                try {
+                    await window.MyGoalsBridge.cloudSignIn({ usernameOrEmail: key, password: pw, keepLoggedIn });
+                    if ($('login-password')) $('login-password').value = '';
+                    playSfx('task-done');
+                    enterAppForUser(key, keepLoggedIn);
+                    showToast(`Welcome back, ${state.profile.name}!`, 'success');
+                } catch (err) {
+                    showAuthMessage(err?.message || 'Incorrect email/username or password.');
+                }
             }
 
             async function handleSignup() {
@@ -4304,52 +4286,22 @@
                     return;
                 }
 
-                const accounts = loadAccounts();
-                if (accounts[key]) {
-                    showAuthMessage('That username is already taken. Try another one or log in.');
+                if (!window.MyGoalsBridge?.cloudSignUp) {
+                    showAuthMessage('Authentication service is unavailable.');
                     return;
                 }
 
-                if (window.MyGoalsBridge?.cloudSignUp) {
-                    try {
-                        await window.MyGoalsBridge.cloudSignUp({ username: key, email, password: pw, displayName, keepLoggedIn });
-                    } catch (err) {
-                        showAuthMessage(err?.message || 'Could not create cloud account.');
-                        return;
-                    }
-                }
-
-                const isFirstAccount = Object.keys(accounts).length === 0;
-                accounts[key] = {
-                    displayUsername: rawUser.replace(/\s+/g, ''),
-                    displayName,
-                    email,
-                    passwordHash: simpleHash(pw),
-                    createdAt: new Date().toISOString()
-                };
-                saveAccounts(accounts);
-
-                // Automatically migrate any pre-existing solo/legacy data into the first created account
-                let initialState = createDefaultState(displayName);
-                if (isFirstAccount) {
-                    const legacyRaw = loadLegacyRawState();
-                    if (legacyRaw) {
-                        initialState = mergeWithDefaults(legacyRaw, displayName);
-                        initialState.profile.name = displayName;
-                    }
-                }
                 try {
-                    localStorage.setItem(getUserStateKey(key), JSON.stringify(initialState));
-                } catch (e) {}
-
-                // Clear sensitive inputs
-                ['signup-password', 'signup-confirm'].forEach((id) => {
-                    if ($(id)) $(id).value = '';
-                });
-
-                playSfx('task-done');
-                enterAppForUser(key, keepLoggedIn);
-                showToast(`Account created! Welcome, ${displayName}!`, 'success');
+                    await window.MyGoalsBridge.cloudSignUp({ username: key, email, password: pw, displayName, keepLoggedIn });
+                    ['signup-password', 'signup-confirm'].forEach((id) => {
+                        if ($(id)) $(id).value = '';
+                    });
+                    playSfx('task-done');
+                    enterAppForUser(key, keepLoggedIn);
+                    showToast(`Account created! Welcome, ${displayName}!`, 'success');
+                } catch (err) {
+                    showAuthMessage(err?.message || 'Could not create cloud account.');
+                }
             }
 
             async function handleResetFindUser() {
@@ -4494,27 +4446,26 @@
                     showToast('Profile saved!', 'success');
                 });
 
-                // Profile Password Change
-                on('profile-change-pw-btn', 'click', () => {
-                    const cur = $('profile-current-pw')?.value || '';
+                // Profile Password Change (Supabase Auth)
+                on('profile-change-pw-btn', 'click', async () => {
                     const next = $('profile-new-pw')?.value || '';
-                    const accounts = loadAccounts();
-                    const acct = accounts[activeUsername];
-                    if (!acct) return;
-                    if (!cur || simpleHash(cur) !== acct.passwordHash) {
-                        showToast('Current password is incorrect', 'gold');
+                    if (next.length < 6) {
+                        showToast('New password must be at least 6 characters', 'gold');
                         return;
                     }
-                    if (next.length < 4) {
-                        showToast('New password must be at least 4 characters', 'gold');
+                    if (!window.MyGoalsBridge?.cloudUpdatePassword) {
+                        showToast('Password update service is unavailable', 'gold');
                         return;
                     }
-                    acct.passwordHash = simpleHash(next);
-                    saveAccounts(accounts);
-                    if ($('profile-current-pw')) $('profile-current-pw').value = '';
-                    if ($('profile-new-pw')) $('profile-new-pw').value = '';
-                    playSfx('task-done');
-                    showToast('Password updated!', 'success');
+                    try {
+                        await window.MyGoalsBridge.cloudUpdatePassword(next);
+                        if ($('profile-current-pw')) $('profile-current-pw').value = '';
+                        if ($('profile-new-pw')) $('profile-new-pw').value = '';
+                        playSfx('task-done');
+                        showToast('Password updated!', 'success');
+                    } catch (err) {
+                        showToast(err?.message || 'Could not update password', 'gold');
+                    }
                 });
 
                 // Avatar Upload (Header quick picker & Profile page picker)
@@ -4722,6 +4673,7 @@
                         const idx = list.findIndex((t) => t.id === id);
                         if (idx === -1) return;
                         const [removed] = list.splice(idx, 1);
+                        if (removed?.id) window.MyGoalsBridge?.markTaskDeleted?.(removed.id);
                         if (removed?.ruleId) {
                             const rule = state.recurringRules.find((r) => r.id === removed.ruleId);
                             if (rule) {
@@ -5095,11 +5047,24 @@
                     const file = e.target.files?.[0];
                     e.target.value = '';
                     if (!file) return;
+                    if (file.size > 5 * 1024 * 1024) {
+                        showToast('Backup file is too large (max 5 MB)', 'gold');
+                        return;
+                    }
                     const reader = new FileReader();
                     reader.onload = () => {
                         try {
                             const parsed = JSON.parse(reader.result);
+                            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                                throw new Error('Invalid structure');
+                            }
                             state = mergeWithDefaults(parsed, state.profile.name);
+                            state.profile.avatar = sanitizeImageUrl(state.profile.avatar);
+                            ['weekly', 'monthly', 'quarterly'].forEach((tier) => {
+                                if (state.rewards?.[tier]) {
+                                    state.rewards[tier].photo = sanitizeImageUrl(state.rewards[tier].photo);
+                                }
+                            });
                             saveState();
                             renderAll();
                             playSfx('task-done');
@@ -5288,6 +5253,17 @@
         let realtimeChannel = null;
         let keepLoggedInFlag = true;
         let isHydrating = false;
+        const deletedTaskIds = new Set();
+
+        function safeImageUrlCloud(url) {
+            if (typeof url !== 'string' || !url) return '';
+            if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(url)) return url;
+            try {
+                const parsed = new URL(url, window.location.origin);
+                if (parsed.protocol === 'https:') return parsed.href;
+            } catch (e) {}
+            return '';
+        }
 
         function usernameToSyntheticEmail(username) {
             const clean = String(username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
@@ -5309,12 +5285,13 @@
             if (error) throw error;
 
             if (data.user && data.session) {
-                await sb.from('profiles').upsert({
+                const { error: pErr } = await sb.from('profiles').upsert({
                     id: data.user.id,
                     username: cleanUser,
                     display_name: displayName || cleanUser,
                     updated_at: new Date().toISOString()
                 });
+                if (pErr) console.error('Profile upsert failed on signup:', pErr);
                 await hydrateFromCloud(data.user.id, { offerLocalMigration: true });
                 subscribeRealtime(data.user.id);
             }
@@ -5325,7 +5302,8 @@
             keepLoggedInFlag = keepLoggedIn;
             let email = String(usernameOrEmail || '').trim().toLowerCase();
             if (!email.includes('@')) {
-                const { data: lookedUp } = await sb.rpc('lookup_email_by_username', { p_username: email });
+                const { data: lookedUp, error: rpcErr } = await sb.rpc('lookup_email_by_username', { p_username: email });
+                if (rpcErr) console.error('Username lookup failed:', rpcErr);
                 email = lookedUp || usernameToSyntheticEmail(email);
             }
             const { data, error } = await sb.auth.signInWithPassword({ email, password });
@@ -5349,6 +5327,11 @@
                     sb.from('tasks').select('*').eq('user_id', userId).is('deleted_at', null),
                     sb.from('trophies_and_history').select('*').eq('user_id', userId)
                 ]);
+                if (profileRes.error) console.error('Profile hydrate error:', profileRes.error);
+                if (settingsRes.error) console.error('Settings hydrate error:', settingsRes.error);
+                if (tasksRes.error) console.error('Tasks hydrate error:', tasksRes.error);
+                if (trophiesRes.error) console.error('Trophies hydrate error:', trophiesRes.error);
+
                 const currentState = window.MyGoalsBridge?.getState?.() || {};
                 const hasCloudData = Boolean(profileRes.data) || Boolean(settingsRes.data) || (tasksRes.data?.length > 0);
                 if (!hasCloudData && offerLocalMigration && Object.keys(currentState.tasksByDate || {}).length > 0) {
@@ -5384,7 +5367,7 @@
             const p = st.profile || {};
             const activeUser = window.MyGoalsBridge.getActiveUsername() || 'user';
 
-            await Promise.all([
+            const [profileRes, settingsRes] = await Promise.all([
                 sb.from('profiles').upsert({
                     id: userId,
                     username: activeUser,
@@ -5394,7 +5377,7 @@
                     location: p.location || '',
                     birthday: p.birthday || '',
                     favorite_treat: p.favReward || p.favoriteTreat || '',
-                    avatar_url: p.avatar || p.avatarUrl || '',
+                    avatar_url: safeImageUrlCloud(p.avatar || p.avatarUrl || ''),
                     updated_at: nowIso
                 }),
                 sb.from('user_settings').upsert({
@@ -5409,12 +5392,13 @@
                 })
             ]);
 
+            if (profileRes.error) console.error('Profile sync failed:', profileRes.error);
+            if (settingsRes.error) console.error('Settings sync failed:', settingsRes.error);
+
             const taskRows = [];
-            const activeIds = [];
             for (const [dateKey, list] of Object.entries(st.tasksByDate || {})) {
                 for (const t of list || []) {
                     if (!t?.id) continue;
-                    activeIds.push(t.id);
                     taskRows.push({
                         id: t.id,
                         user_id: userId,
@@ -5431,14 +5415,20 @@
                 }
             }
             if (taskRows.length) {
-                await sb.from('tasks').upsert(taskRows, { onConflict: 'user_id,id' });
+                const { error } = await sb.from('tasks').upsert(taskRows, { onConflict: 'user_id,id' });
+                if (error) console.error('Tasks sync failed:', error);
             }
 
-            // Soft-delete tasks removed locally so other devices reflect deletions
-            const { data: existingRows } = await sb.from('tasks').select('id').eq('user_id', userId).is('deleted_at', null);
-            const removedIds = (existingRows || []).map((r) => r.id).filter((id) => !activeIds.includes(id));
-            if (removedIds.length) {
-                await sb.from('tasks').update({ deleted_at: nowIso }).eq('user_id', userId).in('id', removedIds);
+            // Only soft-delete tasks explicitly deleted in this session
+            if (deletedTaskIds.size > 0) {
+                const idsToDelete = [...deletedTaskIds];
+                const { error } = await sb
+                    .from('tasks')
+                    .update({ deleted_at: nowIso })
+                    .eq('user_id', userId)
+                    .in('id', idsToDelete);
+                if (!error) idsToDelete.forEach((id) => deletedTaskIds.delete(id));
+                else console.error('Task soft-delete failed:', error);
             }
 
             const trophyRows = (st.trophies || []).filter((t) => t?.id).map((t) => ({
@@ -5451,7 +5441,8 @@
                 claimed_at: t.claimedAt || nowIso
             }));
             if (trophyRows.length) {
-                await sb.from('trophies_and_history').upsert(trophyRows, { onConflict: 'user_id,id' });
+                const { error } = await sb.from('trophies_and_history').upsert(trophyRows, { onConflict: 'user_id,id' });
+                if (error) console.error('Trophies sync failed:', error);
             }
         }
 
@@ -5486,7 +5477,8 @@
             cloudSignOut,
             cloudResetPassword,
             cloudUpdatePassword,
-            scheduleCloudSync
+            scheduleCloudSync,
+            markTaskDeleted: (id) => { if (id) deletedTaskIds.add(id); }
         });
 
         sb?.auth.onAuthStateChange(async (event, session) => {

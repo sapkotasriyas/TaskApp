@@ -4344,6 +4344,7 @@
                     ['reset-username', 'reset-new-password', 'reset-confirm-password'].forEach((id) => {
                         if ($(id)) $(id).value = '';
                     });
+                    window.MyGoalsBridge?.clearPasswordRecoveryMode?.();
                     setAuthMode('login');
                     showAuthMessage('Password updated! You can log in now.', 'success');
                     playSfx('task-done');
@@ -5228,6 +5229,9 @@
                         }
                         applyTheme();
                         saveState({ syncCloud: false });
+                        if (window.MyGoalsBridge?.isPasswordRecovery?.()) {
+                            return;
+                        }
                         $('auth-screen')?.classList.add('hidden');
                         $('app-shell')?.classList.remove('hidden');
                         window.scrollTo(0, 0);
@@ -5254,6 +5258,36 @@
         let keepLoggedInFlag = true;
         let isHydrating = false;
         const deletedTaskIds = new Set();
+
+        const recoveryParams = new URLSearchParams(
+            window.location.hash.replace(/^#/, '') || window.location.search.replace(/^\?/, '')
+        );
+        let isPasswordRecovery = recoveryParams.get('type') === 'recovery';
+
+        function openResetPasswordUI() {
+            isPasswordRecovery = true;
+            const authScreen = document.getElementById('auth-screen');
+            const appShell = document.getElementById('app-shell');
+            if (appShell) appShell.classList.add('hidden');
+            if (authScreen) authScreen.classList.remove('hidden');
+            document.getElementById('login-form')?.classList.add('hidden');
+            document.getElementById('signup-form')?.classList.add('hidden');
+            document.getElementById('auth-tabs')?.classList.add('hidden');
+            document.getElementById('reset-form')?.classList.remove('hidden');
+            document.getElementById('reset-step-1')?.classList.add('hidden');
+            document.getElementById('reset-step-2')?.classList.remove('hidden');
+        }
+
+        function clearPasswordRecoveryMode() {
+            isPasswordRecovery = false;
+            if (window.location.hash) {
+                history.replaceState(null, '', window.location.pathname + window.location.search);
+            }
+        }
+
+        if (isPasswordRecovery) {
+            openResetPasswordUI();
+        }
 
         function safeImageUrlCloud(url) {
             if (typeof url !== 'string' || !url) return '';
@@ -5478,21 +5512,18 @@
             cloudResetPassword,
             cloudUpdatePassword,
             scheduleCloudSync,
-            markTaskDeleted: (id) => { if (id) deletedTaskIds.add(id); }
+            markTaskDeleted: (id) => { if (id) deletedTaskIds.add(id); },
+            isPasswordRecovery: () => isPasswordRecovery,
+            clearPasswordRecoveryMode
         });
 
         sb?.auth.onAuthStateChange(async (event, session) => {
             if (event === 'PASSWORD_RECOVERY') {
-                const authScreen = document.getElementById('auth-screen');
-                const appShell = document.getElementById('app-shell');
-                if (appShell) appShell.classList.add('hidden');
-                if (authScreen) authScreen.classList.remove('hidden');
-                document.getElementById('login-form')?.classList.add('hidden');
-                document.getElementById('signup-form')?.classList.add('hidden');
-                document.getElementById('auth-tabs')?.classList.add('hidden');
-                document.getElementById('reset-form')?.classList.remove('hidden');
-                document.getElementById('reset-step-1')?.classList.add('hidden');
-                document.getElementById('reset-step-2')?.classList.remove('hidden');
+                openResetPasswordUI();
+                return;
+            }
+            if (isPasswordRecovery) {
+                openResetPasswordUI();
                 return;
             }
             if (session?.user) {

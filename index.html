@@ -2,7 +2,7 @@
 <html lang="en" class="dark">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="MyGoals" />
@@ -53,13 +53,26 @@
             -webkit-backdrop-filter: blur(16px);
         }
 
+        /* Prevent iOS Safari auto-zoom on focus */
+        @media (max-width: 639px) {
+            input[type="text"],
+            input[type="email"],
+            input[type="password"],
+            input[type="number"],
+            input[type="date"],
+            input[type="time"],
+            select,
+            textarea {
+                font-size: 16px !important;
+            }
+        }
+
         /* Custom Date / Time Inputs (Fix iOS Safari overflow) */
         input[type="date"],
         input[type="time"] {
             -webkit-appearance: none;
             appearance: none;
             display: block;
-            width: 100%;
             max-width: 100%;
             min-width: 0;
             box-sizing: border-box;
@@ -652,13 +665,14 @@
                                 <i id="header-trophy-icon" data-lucide="trophy" class="w-4 h-4 sm:w-5 sm:h-5 text-white"></i>
                                 <span id="header-trophy-mini" class="hidden absolute bottom-0.5 right-0.5 text-[11px] leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)] pointer-events-none">🏆</span>
                             </button>
-                            <div class="flex items-center bg-slate-900/90 border border-slate-700/70 rounded-2xl px-3 py-1.5">
+                            <button id="header-user-pill-btn" type="button" data-trigger-profile title="Open your Profile Page"
+                                class="flex items-center text-left bg-slate-900/90 hover:bg-slate-800/90 border border-slate-700/70 hover:border-indigo-400/60 rounded-2xl px-3 py-1.5 transition cursor-pointer">
                                 <div class="min-w-0">
                                     <span class="block text-[9px] font-extrabold uppercase tracking-wider text-indigo-300 leading-none">MyGoals</span>
-                                    <input id="user-name-input" type="text" value="You" maxlength="18" aria-label="Your name"
-                                        class="player-name-field bg-transparent text-xs font-bold text-slate-100 w-24 sm:w-28 focus:outline-none leading-tight mt-0.5" />
+                                    <span id="user-name-display"
+                                        class="player-name-field block text-xs font-bold text-slate-100 w-24 sm:w-28 truncate leading-tight mt-0.5">You</span>
                                 </div>
-                            </div>
+                            </button>
                         </div>
 
                         <!-- Compact Actions on Mobile & iPhone Preview -->
@@ -1599,38 +1613,51 @@
             <div class="rounded-2xl bg-slate-900/80 border border-slate-800 divide-y divide-slate-800/90">
                 <!-- Morning Reminder -->
                 <div class="p-3.5 flex items-center justify-between gap-3">
-                    <label class="flex items-center gap-2.5 cursor-pointer min-w-0">
-                        <input id="morning-reminder-enabled" type="checkbox" class="w-4 h-4 rounded accent-indigo-500" />
+                    <label class="flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
+                        <input id="morning-reminder-enabled" type="checkbox" class="w-4 h-4 rounded accent-indigo-500 shrink-0" />
                         <div class="min-w-0">
                             <p class="text-xs font-bold text-white">☀️ Morning Check-In</p>
-                            <p class="text-[11px] text-slate-400 truncate">Daily task summary to start your day</p>
+                            <p class="text-[11px] text-slate-400 leading-snug">Daily task summary</p>
                         </div>
                     </label>
                     <input id="morning-reminder-time" type="time" value="07:00"
-                        class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:outline-none focus:border-indigo-500 shrink-0" />
+                        class="w-[106px] sm:w-auto bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:outline-none focus:border-indigo-500 shrink-0" />
                 </div>
 
                 <!-- Night Unchecked Tasks Reminder -->
                 <div class="p-3.5 flex items-center justify-between gap-3">
-                    <label class="flex items-center gap-2.5 cursor-pointer min-w-0">
-                        <input id="daily-reminder-enabled" type="checkbox" class="w-4 h-4 rounded accent-indigo-500" />
+                    <label class="flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
+                        <input id="daily-reminder-enabled" type="checkbox" class="w-4 h-4 rounded accent-indigo-500 shrink-0" />
                         <div class="min-w-0">
                             <p class="text-xs font-bold text-white">🌙 Evening Wrap-Up</p>
-                            <p class="text-[11px] text-slate-400 truncate">Nudge me if tasks are still unfinished</p>
+                            <p class="text-[11px] text-slate-400 leading-snug">Nudge if unfinished</p>
                         </div>
                     </label>
                     <input id="daily-reminder-time" type="time" value="22:00"
-                        class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:outline-none focus:border-indigo-500 shrink-0" />
+                        class="w-[106px] sm:w-auto bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:outline-none focus:border-indigo-500 shrink-0" />
                 </div>
 
                 <!-- Default Task Time -->
                 <div class="p-3.5 flex items-center justify-between gap-3">
-                    <div class="min-w-0">
+                    <div class="min-w-0 flex-1">
                         <p class="text-xs font-bold text-white">⏰ Default Task Time</p>
-                        <p class="text-[11px] text-slate-400 truncate">Quick-fill time when scheduling tasks</p>
+                        <p class="text-[11px] text-slate-400 leading-snug">Quick-fill when scheduling</p>
                     </div>
                     <input id="default-task-time" type="time" value="09:00"
-                        class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:outline-none focus:border-indigo-500 shrink-0" />
+                        class="w-[106px] sm:w-auto bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:outline-none focus:border-indigo-500 shrink-0" />
+                </div>
+
+                <!-- Week Starts On -->
+                <div class="p-3.5 flex items-center justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                        <p class="text-xs font-bold text-white">📅 Week Starts On</p>
+                        <p class="text-[11px] text-slate-400 leading-snug">For weekly rewards &amp; bonuses</p>
+                    </div>
+                    <select id="week-starts-on"
+                        class="w-[106px] sm:w-auto bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-100 focus:outline-none focus:border-indigo-500 shrink-0">
+                        <option value="1">Monday</option>
+                        <option value="0">Sunday</option>
+                    </select>
                 </div>
             </div>
 
@@ -1815,7 +1842,8 @@
             function getWeekKey(iso) {
                 const d = parseIsoDate(iso);
                 const day = d.getDay();
-                const diff = day === 0 ? -6 : 1 - day; // Monday start
+                const startDay = (state && state.weekStartsOn === 0) ? 0 : 1; // 0 = Sunday, 1 = Monday
+                const diff = startDay === 0 ? -day : (day === 0 ? -6 : 1 - day);
                 d.setDate(d.getDate() + diff);
                 return toIsoDate(d);
             }
@@ -1947,7 +1975,8 @@
                     trophies: [],
                     morningReminder: { enabled: false, time: '07:00', lastSentDate: '' },
                     dailyReminder: { enabled: false, time: '22:00', lastSentDate: '' },
-                    defaultTaskTime: '09:00'
+                    defaultTaskTime: '09:00',
+                    weekStartsOn: 1
                 };
             }
 
@@ -2077,7 +2106,8 @@
                         time: typeof parsed.dailyReminder?.time === 'string' && parsed.dailyReminder.time ? parsed.dailyReminder.time : '22:00',
                         lastSentDate: typeof parsed.dailyReminder?.lastSentDate === 'string' ? parsed.dailyReminder.lastSentDate : ''
                     },
-                    defaultTaskTime: typeof parsed.defaultTaskTime === 'string' && parsed.defaultTaskTime ? parsed.defaultTaskTime : '09:00'
+                    defaultTaskTime: typeof parsed.defaultTaskTime === 'string' && parsed.defaultTaskTime ? parsed.defaultTaskTime : '09:00',
+                    weekStartsOn: parsed.weekStartsOn === 0 ? 0 : 1
                 };
             }
 
@@ -2799,20 +2829,21 @@
                 const name = (state.profile?.name || 'You').trim() || 'You';
                 const avatar = state.profile?.avatar || '';
 
-                if ($('user-name-input') && document.activeElement !== $('user-name-input')) {
-                    $('user-name-input').value = name;
+                if ($('user-name-display')) {
+                    $('user-name-display').textContent = name;
                 }
 
-                // Trophy badge next to MyGoals
+                // Trophy badge next to MyGoals (only show mini trophy after first trophy is earned)
                 const trophyImg = $('header-trophy-avatar');
                 const trophyIcon = $('header-trophy-icon');
                 const trophyMini = $('header-trophy-mini');
+                const hasTrophy = Array.isArray(state.trophies) && state.trophies.length > 0;
                 if (trophyImg && trophyIcon && trophyMini) {
                     if (avatar) {
                         trophyImg.src = avatar;
                         trophyImg.classList.remove('hidden');
                         trophyIcon.classList.add('hidden');
-                        trophyMini.classList.remove('hidden');
+                        trophyMini.classList.toggle('hidden', !hasTrophy);
                     } else {
                         trophyImg.classList.add('hidden');
                         trophyIcon.classList.remove('hidden');
@@ -3146,7 +3177,7 @@
 
                 emptyEl.classList.add('hidden');
                 listEl.classList.remove('hidden');
-                const emojiMap = { weekly: '🎉', monthly: '🎆', quarterly: '🏆' };
+                const emojiMap = { weekly: '🏅', monthly: '🏆', quarterly: '🛡️' };
 
                 listEl.innerHTML = list.slice(0, 20).map((t) => `
                     <li class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
@@ -3368,7 +3399,7 @@
                     return;
                 }
 
-                const emojiMap = { weekly: '🎉', monthly: '🎆', quarterly: '🏆' };
+                const emojiMap = { weekly: '🏅', monthly: '🏆', quarterly: '🛡️' };
                 const badgeMap = {
                     claimed: { text: 'Claimed ✓', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' },
                     unlocked: { text: 'Unlocked!', cls: 'bg-amber-500/20 text-amber-300 border-amber-500/35' },
@@ -3434,10 +3465,12 @@
                         : 'view-tab px-3.5 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1.5 transition';
                 });
 
+                const filtersWrap = document.querySelector('.header-filters-wrap');
                 if (activeView === 'profile') {
                     dashEl?.classList.add('hidden');
                     histEl?.classList.add('hidden');
                     quoteEl?.classList.add('hidden');
+                    filtersWrap?.classList.add('hidden');
                     profEl?.classList.remove('hidden');
                     tabBar?.classList.toggle('hidden', !compact);
                     return;
@@ -3445,6 +3478,7 @@
 
                 profEl?.classList.add('hidden');
                 quoteEl?.classList.remove('hidden');
+                filtersWrap?.classList.remove('hidden');
 
                 if (!compact) {
                     tabBar?.classList.add('hidden');
@@ -3510,9 +3544,9 @@
                 lastCelebrationTier = tier;
                 const rewardObj = state.rewards[tier] || { text: 'Treat yourself!', photo: '' };
                 const meta = {
-                    weekly: { emoji: '🎉', label: isClaim ? 'Weekly Reward Claimed!' : 'Weekly Reward Preview', sub: 'Awesome consistency this week — treat yourself!' },
-                    monthly: { emoji: '🎆', label: isClaim ? 'Monthly Reward Claimed!' : 'Monthly Reward Preview', sub: 'A full month of showing up pays off big!' },
-                    quarterly: { emoji: '🏆', label: isClaim ? 'Quarterly Grand Reward!' : 'Quarterly Reward Preview', sub: 'Legendary quarter! You crushed the big milestone!' }
+                    weekly: { emoji: '🏅', label: isClaim ? 'Weekly Reward Claimed!' : 'Weekly Reward Preview', sub: 'Awesome consistency this week — treat yourself!' },
+                    monthly: { emoji: '🏆', label: isClaim ? 'Monthly Reward Claimed!' : 'Monthly Reward Preview', sub: 'A full month of showing up pays off big!' },
+                    quarterly: { emoji: '🛡️', label: isClaim ? 'Quarterly Grand Reward!' : 'Quarterly Reward Preview', sub: 'Legendary quarter! You crushed the big milestone!' }
                 }[tier] || { emoji: '🎉', label: 'Reward Unlocked', sub: 'Celebrate your progress!' };
 
                 if ($('celebration-emoji')) $('celebration-emoji').textContent = meta.emoji;
@@ -4376,14 +4410,6 @@
                     showToast('Profile picture removed', 'info');
                 });
 
-                // Inline header display name edit
-                on('user-name-input', 'input', (e) => {
-                    const val = e.target.value.trim() || 'You';
-                    state.profile.name = val;
-                    if ($('quote-greeting')) $('quote-greeting').textContent = `Hi ${val},`;
-                    saveState();
-                });
-
                 // Desktop View Tabs (Dashboard / History)
                 document.querySelectorAll('.view-tab').forEach((btn) => {
                     btn.addEventListener('click', () => {
@@ -4869,6 +4895,7 @@
                     if ($('daily-reminder-enabled')) $('daily-reminder-enabled').checked = Boolean(state.dailyReminder?.enabled);
                     if ($('daily-reminder-time')) $('daily-reminder-time').value = state.dailyReminder?.time || '22:00';
                     if ($('default-task-time')) $('default-task-time').value = state.defaultTaskTime || '09:00';
+                    if ($('week-starts-on')) $('week-starts-on').value = String(state.weekStartsOn === 0 ? 0 : 1);
                     updateNotifStatusLabel();
                     openModal('notif-modal');
                 };
@@ -4903,10 +4930,12 @@
                         lastSentDate: ''
                     };
                     state.defaultTaskTime = $('default-task-time')?.value || '09:00';
+                    state.weekStartsOn = $('week-starts-on')?.value === '0' ? 0 : 1;
                     saveState();
                     closeModal('notif-modal');
                     playSfx('click');
                     showToast('Notification settings saved', 'success');
+                    renderAll();
                 });
 
                 // Export / Import Backup

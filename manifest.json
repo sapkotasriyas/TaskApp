@@ -1,0 +1,12 @@
+{
+  "name": "MyGoals \u2014 Personal To-Do & Rewards",
+  "short_name": "MyGoals",
+  "description": "Personal to-do list, habit rollups, and rewards tracker.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#060b19",
+  "theme_color": "#060b19",
+  "icons": []
+}

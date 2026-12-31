@@ -686,7 +686,7 @@
             </div>
 
             <p class="text-center text-[11px] text-slate-500">
-                Organize your life, one task at a time! And do not forget to reward yourself!
+                Each account keeps its own private profile, tasks &amp; rewards locally on this device.
             </p>
         </div>
     </div>
@@ -2506,6 +2506,19 @@
                         return;
                     }
 
+                    if (type === 'reminder-beep') {
+                        const beep = new Tone.Synth({
+                            oscillator: { type: 'sine' },
+                            envelope: { attack: 0.008, decay: 0.12, sustain: 0.02, release: 0.06 }
+                        }).toDestination();
+                        beep.volume.value = -11;
+                        for (let i = 0; i < 4; i++) {
+                            beep.triggerAttackRelease('A5', '16n', now + i * 0.22);
+                        }
+                        setTimeout(() => { try { beep.dispose(); } catch (e) {} }, 1600);
+                        return;
+                    }
+
                     if (type === 'add') {
                         const synth = new Tone.Synth({
                             oscillator: { type: 'sine' },
@@ -4074,12 +4087,93 @@
             /* ----------------------------------------------------------------
                Background Notifications & Reminders Checker
                ---------------------------------------------------------------- */
-            function sendPhoneNotification(title, body) {
-                if ('Notification' in window && Notification.permission === 'granted') {
-                    try {
-                        new Notification(title, { body });
-                    } catch (e) { /* safe fallback */ }
+            const inFlightReminders = new Set();
+            let swRegistrationRef = null;
+
+            function registerReminderServiceWorker() {
+                if (!('serviceWorker' in navigator)) return;
+                navigator.serviceWorker.register('/sw.js', { scope: '/' })
+                    .then((reg) => { swRegistrationRef = reg; })
+                    .catch(() => {});
+                navigator.serviceWorker.ready
+                    .then((reg) => { swRegistrationRef = reg; })
+                    .catch(() => {});
+            }
+
+            function addMinutesToTimeStr(timeStr, minsToAdd) {
+                const [hh, mm] = String(timeStr || '09:00').split(':').map(Number);
+                const base = (Number.isFinite(hh) ? hh : 9) * 60 + (Number.isFinite(mm) ? mm : 0) + minsToAdd;
+                const wrapped = ((base % 1440) + 1440) % 1440;
+                return `${String(Math.floor(wrapped / 60)).padStart(2, '0')}:${String(wrapped % 60).padStart(2, '0')}`;
+            }
+
+            function applyNotificationAction(payload) {
+                if (!payload || !payload.taskId) return;
+                const action = payload.action;
+                const dateKey = safeIsoDate(payload.dateKey || activeDate);
+                const list = state.tasksByDate[dateKey] || [];
+                const task = list.find((t) => t && t.id === payload.taskId);
+                if (!task) return;
+
+                if (action === 'complete') {
+                    task.completed = true;
+                    task.completedAt = new Date().toISOString();
+                    task.reminderSent = true;
+                    saveState();
+                    playSfx('task-done');
+                    showToast(`Completed "${task.title}"`, 'success');
+                    renderAll();
+                } else if (action === 'snooze-10' || action === 'later-1h') {
+                    const delta = action === 'snooze-10' ? 10 : 60;
+                    const baseTime = task.time || formatTime24hNow();
+                    task.time = addMinutesToTimeStr(baseTime, delta);
+                    task.reminderMins = 0;
+                    task.reminderSent = false;
+                    task.lastReminderKey = '';
+                    saveState();
+                    playSfx('click');
+                    showToast(
+                        action === 'snooze-10'
+                            ? `Snoozed "${task.title}" for 10 min`
+                            : `Will remind "${task.title}" in 1 hour`,
+                        'info'
+                    );
+                    renderAll();
                 }
+            }
+
+            function formatTime24hNow() {
+                const now = new Date();
+                return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            }
+
+            async function sendPhoneNotification(title, body, meta = {}) {
+                if (!('Notification' in window) || Notification.permission !== 'granted') return;
+                const tag = meta.tag || `mygoals-${meta.taskId || 'alert'}`;
+                const options = {
+                    body,
+                    tag,
+                    renotify: false,
+                    requireInteraction: true,
+                    data: meta,
+                    actions: [
+                        { action: 'snooze-10', title: 'Snooze 10m' },
+                        { action: 'complete', title: 'Mark Completed' },
+                        { action: 'later-1h', title: 'Remind in 1h' }
+                    ]
+                };
+
+                try {
+                    const reg = swRegistrationRef || (navigator.serviceWorker ? await navigator.serviceWorker.ready : null);
+                    if (reg && typeof reg.showNotification === 'function') {
+                        await reg.showNotification(title, options);
+                        return;
+                    }
+                } catch (e) { /* fallback below */ }
+
+                try {
+                    new Notification(title, { body, tag, renotify: false });
+                } catch (e) { /* safe fallback */ }
             }
 
             function checkReminders() {
@@ -4091,21 +4185,33 @@
                 const list = state.tasksByDate[todayKey] || [];
                 let changed = false;
 
-                // Per-task scheduled reminders
+                // Per-task scheduled reminders (strictly deduplicated so iPhone never spams)
                 for (const t of list) {
-                    if (!t || t.completed || t.reminderSent || !t.time || t.reminderMins === null || t.reminderMins === undefined) continue;
+                    if (!t || t.completed || !t.time || t.reminderMins === null || t.reminderMins === undefined) continue;
                     const [hh, mm] = t.time.split(':').map(Number);
                     if (!Number.isFinite(hh) || !Number.isFinite(mm)) continue;
                     const dueMs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0).getTime();
                     const triggerMs = dueMs - Number(t.reminderMins) * 60000;
+                    const reminderKey = `${todayKey}@${t.time}@${t.reminderMins}`;
+                    if (t.reminderSent && t.lastReminderKey === reminderKey) continue;
+                    if (inFlightReminders.has(reminderKey)) continue;
+
                     if (nowMs >= triggerMs && nowMs <= dueMs + 3600000) {
+                        inFlightReminders.add(reminderKey);
                         t.reminderSent = true;
+                        t.lastReminderKey = reminderKey;
                         changed = true;
                         const leadText = t.reminderMins === 0 ? 'is due now' : `is coming up in ${t.reminderMins} min`;
                         const msg = `Reminder: "${t.title}" ${leadText} (${formatTime12h(t.time)})`;
                         showToast(msg, 'gold');
-                        sendPhoneNotification('MyGoals Task Reminder', msg);
-                        playSfx('task-done');
+                        sendPhoneNotification('MyGoals Task Reminder', msg, {
+                            taskId: t.id,
+                            dateKey: todayKey,
+                            tag: `mygoals-task-${t.id}-${reminderKey}`
+                        }).finally(() => {
+                            setTimeout(() => inFlightReminders.delete(reminderKey), 65000);
+                        });
+                        playSfx('reminder-beep');
                         triggerDynamicIsland('Reminder', formatTime12h(t.time), true);
                     }
                 }
@@ -4124,8 +4230,8 @@
                             mr.lastSentDate = todayKey;
                             changed = true;
                             showToast(msg, 'gold');
-                            sendPhoneNotification('MyGoals Morning Check-In', msg);
-                            playSfx('task-done');
+                            sendPhoneNotification('MyGoals Morning Check-In', msg, { tag: `mygoals-morning-${todayKey}` });
+                            playSfx('reminder-beep');
                             triggerDynamicIsland('Morning', `${count} left`, true);
                         }
                     }
@@ -4144,8 +4250,8 @@
                                 dr.lastSentDate = todayKey;
                                 changed = true;
                                 showToast(msg, 'gold');
-                                sendPhoneNotification('MyGoals Evening Wrap-Up', msg);
-                                playSfx('task-done');
+                                sendPhoneNotification('MyGoals Evening Wrap-Up', msg, { tag: `mygoals-evening-${todayKey}` });
+                                playSfx('reminder-beep');
                                 triggerDynamicIsland('Wrap-Up', `${remaining} left`, true);
                             }
                         }
@@ -5230,7 +5336,15 @@
                 bindEvents();
 
                 setInterval(updateIphoneClock, 30000);
-                setInterval(checkReminders, 20000);
+                registerReminderServiceWorker();
+                if ('serviceWorker' in navigator) {
+                    navigator.serviceWorker.addEventListener('message', (event) => {
+                        if (event.data && event.data.type === 'MYGOALS_NOTIFICATION_ACTION') {
+                            applyNotificationAction(event.data.payload);
+                        }
+                    });
+                }
+                setInterval(checkReminders, 30000);
 
                 // Resume active session if logged in, otherwise show Auth screen
                 let savedSession = '';

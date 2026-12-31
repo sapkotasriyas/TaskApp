@@ -3578,7 +3578,7 @@
                 quoteEl?.classList.remove('hidden');
                 filtersWrap?.classList.remove('hidden');
                 if (filterPills) {
-                    const hidePills = compact && (activeMobileTab === 'rollups' || activeMobileTab === 'rewards');
+                    const hidePills = activeView === 'history' || (compact && (activeMobileTab === 'rollups' || activeMobileTab === 'rewards' || activeMobileTab === 'history'));
                     filterPills.classList.toggle('hidden', hidePills);
                 }
 

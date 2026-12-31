@@ -19,6 +19,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="manifest.json" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="MyGoals" />
     <meta name="theme-color" content="#060b19" />
@@ -4099,11 +4101,30 @@
             function registerReminderServiceWorker() {
                 if (!('serviceWorker' in navigator)) return;
                 navigator.serviceWorker.register('/sw.js', { scope: '/' })
-                    .then((reg) => { swRegistrationRef = reg; })
+                    .catch(() => navigator.serviceWorker.register('./sw.js'))
+                    .then((reg) => { if (reg) swRegistrationRef = reg; })
                     .catch(() => {});
-                navigator.serviceWorker.ready
-                    .then((reg) => { swRegistrationRef = reg; })
-                    .catch(() => {});
+            }
+
+            async function getActiveSwRegistration(timeoutMs = 1500) {
+                if (!('serviceWorker' in navigator)) return null;
+                if (swRegistrationRef && swRegistrationRef.active) return swRegistrationRef;
+                try {
+                    const existing = await navigator.serviceWorker.getRegistration();
+                    if (existing) {
+                        swRegistrationRef = existing;
+                        if (existing.active) return existing;
+                    }
+                    const readyWithTimeout = Promise.race([
+                        navigator.serviceWorker.ready,
+                        new Promise((resolve) => setTimeout(() => resolve(null), timeoutMs))
+                    ]);
+                    const reg = await readyWithTimeout;
+                    if (reg) swRegistrationRef = reg;
+                    return reg || existing || null;
+                } catch (e) {
+                    return null;
+                }
             }
 
             function addMinutesToTimeStr(timeStr, minsToAdd) {
@@ -4183,7 +4204,7 @@
                     };
 
                 try {
-                    const reg = swRegistrationRef || (navigator.serviceWorker ? await navigator.serviceWorker.ready : null);
+                    const reg = await getActiveSwRegistration(1500);
                     if (reg && typeof reg.showNotification === 'function') {
                         await reg.showNotification(title, options);
                         return { ok: true, via: 'sw' };
@@ -4202,7 +4223,7 @@
                         return { ok: false, reason: e?.message || 'Notification blocked.' };
                     }
                 }
-                return { ok: false, reason: 'No active Service Worker registration on iOS.' };
+                return { ok: false, reason: 'No active Service Worker (/sw.js) found for iOS alerts.' };
             }
 
             function playReminderCue() {
@@ -5375,9 +5396,15 @@
                     applyTheme();
                 };
                 document.addEventListener('visibilitychange', () => {
-                    if (document.visibilityState === 'visible') syncThemeOnResume();
+                    if (document.visibilityState === 'visible') {
+                        syncThemeOnResume();
+                        checkReminders();
+                    }
                 });
-                window.addEventListener('pageshow', syncThemeOnResume);
+                window.addEventListener('pageshow', () => {
+                    syncThemeOnResume();
+                    checkReminders();
+                });
             }
 
             /* ----------------------------------------------------------------
